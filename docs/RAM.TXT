@@ -1,0 +1,11 @@
+$7E090A - Script pointer
+$7E0030 - Script offset holder?
+$7E08BB - Joypad 1 state
+
+$7E2000
+0:
+2: Sprite: 1 = Cha Cha; 2 = Shiine; 3 = Riya;
+4: ?
+6: Frame#
+8: Counter
+$7E2030 - Current pointer script?

@@ -1,0 +1,1342 @@
+     1 000000                              .INCSRC "IPS_HI.INC"     ; Patching Macros for HiROM.
+     2 008000                                                      ; ====================================================================
+     3 008000                                                      ; IPS HiROM Macros by FH <fh512@yahoo.co.uk>
+     4 008000                                                      ; Big thanks to DF for fixing the Module setup with the x816 version.
+     5 008000                                                      ; Ver 4.0  22/05/4
+     6 008000                                                      ; ====================================================================
+hirom assembly enabled at $C00000
+     7 C00000                              .HIROM ON              
+start address $000000
+     8 C00000                              .ORG   $000000         
+     9 C00000                                                     
+    10 C00000 [=000001]   IPS_SMCHDR_YES   EQU    1               
+    11 C00000 [=000000]   IPS_SMCHDR_NO    EQU    0               
+    12 C00000 [=000001]   IPS_OBJ_YES      EQU    1               
+    13 C00000 [=000000]   IPS_OBJ_NO       EQU    0               
+    14 C00000                                                     
+    15 C00000                                                     
+    16 C00000             PATCH            .MACRO (ADDR)          
+    17 C00000                              .MODULE _+ADDR           ; append '_' to address for module name
+    18 C00000             @STEP1           =      ADDR && $3FFFFF  ; convert rom address to absolute...
+    19 C00000             @STEP3           =      @STEP1          
+    20 C00000             @TESTBANK        =      ^ADDR && $01     ; note possible 32k adjust.
+    21 C00000                                                     
+    22 C00000                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    23 C00000             @ND              =      @STEP3 + $000200 ; account for smc header
+    24 C00000                              .ELSE                  
+    25 C00000             @ND              =      @STEP3          
+    26 C00000                              .ENDIF                 
+    27 C00000                              .DCB   ^@ND             ; write destination file offset
+    28 C00000                              .DCB   >@ND            
+    29 C00000                              .DCB   <@ND            
+    30 C00000                                                     
+    31 C00000                                                      ; DATA LENGTH SECTION.
+    32 C00000             @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C00000                              .DCB   >@DATA_LENGTH   
+    34 C00000                              .DCB   <@DATA_LENGTH   
+    35 C00000                              .BASE  ADDR             ; set address to assemble code at
+    36 C00000             @BEGIN                                   ; start of code
+    37 C00000                              .ENDM                  
+    38 C00000                                                     
+    39 C00000             EOP              .MACRO (NULL)          
+    40 C00000             @END                                     ; end of code
+    41 C00000                              .END                    ; end base directive
+    42 C00000                              .END                    ; end module directive
+    43 C00000                              .ENDM                  
+    44 C00000                                                     
+    45 C00000             PATCH_SMCHDR     .MACRO (ADDR)          
+    46 C00000                              .MODULE _+ADDR           ; append '_' to address for module name
+    47 C00000             @ND              =      ADDR && $1FF     ; convert rom address 512-byte header range.
+    48 C00000                                                      ; place converted address.
+    49 C00000                              .DCB   ^@ND             ; write destination file offset
+    50 C00000                              .DCB   >@ND            
+    51 C00000                              .DCB   <@ND            
+    52 C00000                                                      ; DATA LENGTH SECTION.
+    53 C00000             @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    54 C00000                              .DCB   >@DATA_LENGTH   
+    55 C00000                              .DCB   <@DATA_LENGTH   
+    56 C00000                              .BASE  ADDR             ; set address to assemble code at
+    57 C00000             @BEGIN                                   ; start of code
+    58 C00000                              .ENDM                  
+    59 C00000                                                     
+    60 C00000                                                     
+    61 C00000                                                     
+    62 C00000                                                     
+    63 C00000             ENDH2L           .MACRO (NULL)          
+    64 C00000                              .END                    ; end module directive
+    65 C00000                              .ENDM                  
+    66 C00000                                                     
+    67 C00000                                                     
+    68 C00000             RLE              .MACRO (ADDR,NO_OF_BYTES,VALUE)
+    69 C00000                              .DCB   ^ADDR           
+    70 C00000                              .DCB   >ADDR           
+    71 C00000                              .DCB   <ADDR           
+    72 C00000                              .DCW   $0000           
+    73 C00000                              .DCB   >NO_OF_BYTES    
+    74 C00000                              .DCB   <NO_OF_BYTES    
+    75 C00000                              .DCB   VALUE           
+    76 C00000                              .ENDM                  
+    77 C00000                                                     
+    78 C00000                                                     
+    79 C00000                                                     
+    80 C00000             H2L              .MACRO (H_ADDR)        
+    81 C00000                                                      ; (I MAY ADD A FAST DETECT LATER ON). USE @L_ADDR AS ADDRESS.
+    82 C00000                              .MODULE _+ADDR           ; append '_' to address for module name
+    83 C00000             @TEMP1           =      ^H_ADDR <<17    
+    84 C00000                              .IF    !H_ADDR > $7FFF 
+    85 C00000             @TEMP2           =      (H_ADDR && $00FFFF) + $010000
+    86 C00000                              .ELSE                  
+    87 C00000             @TEMP2           =      (H_ADDR && $00FFFF) + $008000
+    88 C00000                              .ENDIF                 
+    89 C00000             @L_ADDR          =      @TEMP1 + @TEMP2 
+    90 C00000                              .ENDM                  
+    91 C00000                                                     
+    92 C00000                                                     
+    93 C00000             IPSOPEN          .MACRO (NULL)          
+    94 C00000                              .IF    IPS_OBJ = IPS_OBJ_NO
+    95 C00000                              .DB    "PATCH"         
+    96 C00000                              .ENDIF                 
+    97 C00000                              .ENDM                  
+    98 C00000                                                     
+    99 C00000                                                     
+   100 C00000             IPSCLOSE         .MACRO (NULL)          
+   101 C00000                              .IF    IPS_OBJ = IPS_OBJ_NO
+   102 C00000                              .DB    "EOF"           
+   103 C00000                              .ENDIF                 
+   104 C00000                              .ENDM                  
+   105 C00000                                                     
+   106 C00000                                                     
+   107 C00000                                                      ; -------------------------------------------------------------------
+   108 C00000                                                      ; Colour Word Macro.
+   109 C00000             COLWRD           .MACRO (BLUE,GREEN,RED)
+   110 C00000                              .DCW   ((BLUE*1024)+(GREEN<<5))+RED
+   111 C00000                              .ENDM                  
+   112 C00000                                                      ; -------------------------------------------------------------------
+   113 C00000                                                      ; Colour Word Macro.
+   114 C00000             TLPCOL           .MACRO (RED,GREEN,BLUE)
+   115 C00000                              .COLWRD (BLUE/8,GREEN/8,RED/8)
+   116 C00000                              .ENDM                  
+   117 C00000                                                     
+   118 C00000 [=000000]   IPS_SMCHDR       =      IPS_SMCHDR_NO    ; Either 'IPS_SMCHDR_YES' or 'IPS_SMCHDR_NO'.
+   119 C00000 [=000000]   IPS_OBJ          =      IPS_OBJ_NO       ; Either 'IPS_OBJ_YES' or 'IPS_OBJ_NO'.
+   120 C00000                              .IPSOPEN (0)              ; Open IPS Output File.
+    94 C00000                              .IF    IPS_OBJ = IPS_OBJ_NO
+    95 C00000 [000005]                     .DB    "PATCH"         
+    96 C00005                              .ENDIF                 
+    97 C00005                              .ENDM                  
+   121 C00005                                                     
+   122 C00005 [=000001]   VFW_ENABLED      =      1               
+   123 C00005                                                     
+   124 C00005 [=05C600]   DICT_TBL         =      $5C600          
+   125 C00005                                                     
+   126 C00005 [=00BC10]   DICT_CODE        =      $BC10           
+   127 C00005 [=00BE00]   WRAP_CODE        =      $BE00           
+   128 C00005 [=00C000]   VFW_CODE         =      $C000           
+   129 C00005 [=00C100]   FONTWIDTH        =      $C100           
+   130 C00005                                                     
+   131 C00005 [=03E27C]   WELCOME_MSG_PTR  =      $3E27C          
+   132 C00005                                                      ; START_MSG_PTR = $3E296
+   133 C00005 [=000A00]   MID_COL          =      $0A00           
+   134 C00005 [=000A02]   MID_CHAR         =      $0A02           
+   135 C00005 [=000A04]   CTR_COL          =      $0A04           
+   136 C00005 [=000A06]   BLURB_W          =      $0A06           
+   137 C00005                                                     
+   138 C00005                              .ASCTABLE                 
+asc 65-90 defined as 128-153
+   139 C00005             "A".."Z"         =      $80             
+asc 97-122 defined as 154-179
+   140 C00005             "a".."z"         =      $80 + 26        
+asc 48-57 defined as 180-189
+   141 C00005             "0".."9"         =      $80 + 26 + 26   
+asc 32 defined as 190
+   142 C00005             32               =      $BE             
+asc 33 defined as 197
+   143 C00005             33               =      $C5              ; !
+asc 63 defined as 198
+   144 C00005             63               =      $C6              ; ?
+asc 44 defined as 194
+   145 C00005             44               =      $C2              ; ,
+asc 46 defined as 193
+   146 C00005             46               =      $C1              ; .
+   147 C00005                              .END                   
+   148 C00005                                                     
+   149 C00005                                                      ; ************************************
+   150 C00005                                                      ; * Patch for script processing code *
+   151 C00005                                                      ; ************************************
+   152 C00005                                                     
+   153 C00005                              .IF    VFW_ENABLED = 1 
+   154 C00005                              .PATCH ($3FC7)         
+module set as _+16327
+    17 C00005                              .MODULE _+16327          ; append '_' to address for module name
+    18 C00005 [=003FC7]   @STEP1           =      16327 && $3FFFFF ; convert rom address to absolute...
+    19 C00005 [=003FC7]   @STEP3           =      @STEP1          
+    20 C00005 [=000000]   @TESTBANK        =      ^16327 && $01    ; note possible 32k adjust.
+    21 C00005                                                     
+    22 C00005                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    24 C00005                              .ELSE                  
+    25 C00005 [=003FC7]   @ND              =      @STEP3          
+    26 C00005                              .ENDIF                 
+    27 C00005 00                           .DCB   ^@ND             ; write destination file offset
+    28 C00006 3F                           .DCB   >@ND            
+    29 C00007 C7                           .DCB   <@ND            
+    30 C00008                                                     
+    31 C00008                                                      ; DATA LENGTH SECTION.
+    32 C00008 [=000006]   @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C00008 00                           .DCB   >@DATA_LENGTH   
+    34 C00009 06                           .DCB   <@DATA_LENGTH   
+base address set as $003FC7
+    35 003FC7                              .BASE  16327            ; set address to assemble code at
+    36 003FC7             @BEGIN                                   ; start of code
+    37 003FC7                              .ENDM                  
+auto-detect bitlength enabled
+   155 003FC7                              .DETECT ON              
+index 8-bit
+   156 003FC7                              .INDEX 8               
+memory 16-bit
+   157 003FC7                              .MEM   16              
+   158 003FC7                                                     
+   159 003FC7 20 8A BE                     JSR    PRE_CLR         
+   160 003FCA                                                     
+   161 003FCA 9C 44 09                     STZ    $0944  [$7E:0944]
+   162 003FCD                                                     
+   163 003FCD                              .EOP   (0)             
+    40 003FCD             @END                                     ; end of code
+base address restored to $C0000A+$0006
+    41 C00010                              .END                    ; end base directive
+    42 C00010                              .END                    ; end module directive
+    43 C00010                              .ENDM                  
+   164 C00010                              .ENDIF                 
+   165 C00010                                                     
+   166 C00010                              .PATCH ($3FD9)         
+module set as _+16345
+    17 C00010                              .MODULE _+16345          ; append '_' to address for module name
+    18 C00010 [=003FD9]   @STEP1           =      16345 && $3FFFFF ; convert rom address to absolute...
+    19 C00010 [=003FD9]   @STEP3           =      @STEP1          
+    20 C00010 [=000000]   @TESTBANK        =      ^16345 && $01    ; note possible 32k adjust.
+    21 C00010                                                     
+    22 C00010                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    24 C00010                              .ELSE                  
+    25 C00010 [=003FD9]   @ND              =      @STEP3          
+    26 C00010                              .ENDIF                 
+    27 C00010 00                           .DCB   ^@ND             ; write destination file offset
+    28 C00011 3F                           .DCB   >@ND            
+    29 C00012 D9                           .DCB   <@ND            
+    30 C00013                                                     
+    31 C00013                                                      ; DATA LENGTH SECTION.
+    32 C00013 [=000021]   @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C00013 00                           .DCB   >@DATA_LENGTH   
+    34 C00014 21                           .DCB   <@DATA_LENGTH   
+base address set as $003FD9
+    35 003FD9                              .BASE  16345            ; set address to assemble code at
+    36 003FD9             @BEGIN                                   ; start of code
+    37 003FD9                              .ENDM                  
+auto-detect bitlength enabled
+   167 003FD9                              .DETECT ON              
+index 16-bit
+   168 003FD9                              .INDEX 16              
+memory 16-bit
+   169 003FD9                              .MEM   16              
+   170 003FD9                                                     
+   171 003FD9                                                      ; Command set
+   172 003FD9 C9 31 00                     CMP    #$0031          
+   173 003FDC B0 03                        BGE    +               
+   174 003FDE 4C 19 40                     JMP    $4019           
+   175 003FE1                                                     
+   176 003FE1 C9 BE 00    +                CMP    #$00BE          
+   177 003FE4 D0 05                        BNE    +               
+   178 003FE6 20 00 BE                     JSR    WRAP_CODE       
+   179 003FE9 B0 11                        BCS    $3FFC           
+   180 003FEB                                                     
+   181 003FEB                                                      ; Dictionary set
+   182 003FEB C9 80 00    +                CMP    #$0080          
+   183 003FEE B0 03                        BGE    +               
+   184 003FF0 4C 10 BC                     JMP    DICT_CODE       
+   185 003FF3                                                     
+   186 003FF3                                                      ; Normal text?
+   187 003FF3 18          +                CLC                    
+   188 003FF4 E9 7F 00                     SBC    #$007F          
+   189 003FF7 4C EC 40                     JMP    $40EC           
+   190 003FFA                                                     
+   191 003FFA                              .EOP   (0)             
+    40 003FFA             @END                                     ; end of code
+base address restored to $C00015+$0021
+    41 C00036                              .END                    ; end base directive
+    42 C00036                              .END                    ; end module directive
+    43 C00036                              .ENDM                  
+   192 C00036                                                     
+   193 C00036                                                      ; *******************************
+   194 C00036                                                      ; * Patch for text display code *
+   195 C00036                                                      ; *******************************
+   196 C00036                                                     
+   197 C00036                              .IF    VFW_ENABLED = 1 
+   198 C00036                                                     
+   199 C00036                              .PATCH ($42AD)          ; patch to new clear line code during [break]
+module set as _+17069
+    17 C00036                              .MODULE _+17069          ; append '_' to address for module name
+    18 C00036 [=0042AD]   @STEP1           =      17069 && $3FFFFF ; convert rom address to absolute...
+    19 C00036 [=0042AD]   @STEP3           =      @STEP1          
+    20 C00036 [=000000]   @TESTBANK        =      ^17069 && $01    ; note possible 32k adjust.
+    21 C00036                                                     
+    22 C00036                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    24 C00036                              .ELSE                  
+    25 C00036 [=0042AD]   @ND              =      @STEP3          
+    26 C00036                              .ENDIF                 
+    27 C00036 00                           .DCB   ^@ND             ; write destination file offset
+    28 C00037 42                           .DCB   >@ND            
+    29 C00038 AD                           .DCB   <@ND            
+    30 C00039                                                     
+    31 C00039                                                      ; DATA LENGTH SECTION.
+    32 C00039 [=000003]   @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C00039 00                           .DCB   >@DATA_LENGTH   
+    34 C0003A 03                           .DCB   <@DATA_LENGTH   
+base address set as $0042AD
+    35 0042AD                              .BASE  17069            ; set address to assemble code at
+    36 0042AD             @BEGIN                                   ; start of code
+    37 0042AD                              .ENDM                  
+   200 0042AD 20 60 BE                     JSR    FILL_LINE       
+   201 0042B0                              .EOP   (0)             
+    40 0042B0             @END                                     ; end of code
+base address restored to $C0003B+$0003
+    41 C0003E                              .END                    ; end base directive
+    42 C0003E                              .END                    ; end module directive
+    43 C0003E                              .ENDM                  
+   202 C0003E                                                     
+   203 C0003E                              .PATCH ($451F)          ; patch to new clear line code during [end]
+module set as _+17695
+    17 C0003E                              .MODULE _+17695          ; append '_' to address for module name
+    18 C0003E [=00451F]   @STEP1           =      17695 && $3FFFFF ; convert rom address to absolute...
+    19 C0003E [=00451F]   @STEP3           =      @STEP1          
+    20 C0003E [=000000]   @TESTBANK        =      ^17695 && $01    ; note possible 32k adjust.
+    21 C0003E                                                     
+    22 C0003E                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    24 C0003E                              .ELSE                  
+    25 C0003E [=00451F]   @ND              =      @STEP3          
+    26 C0003E                              .ENDIF                 
+    27 C0003E 00                           .DCB   ^@ND             ; write destination file offset
+    28 C0003F 45                           .DCB   >@ND            
+    29 C00040 1F                           .DCB   <@ND            
+    30 C00041                                                     
+    31 C00041                                                      ; DATA LENGTH SECTION.
+    32 C00041 [=000003]   @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C00041 00                           .DCB   >@DATA_LENGTH   
+    34 C00042 03                           .DCB   <@DATA_LENGTH   
+base address set as $00451F
+    35 00451F                              .BASE  17695            ; set address to assemble code at
+    36 00451F             @BEGIN                                   ; start of code
+    37 00451F                              .ENDM                  
+   204 00451F 20 60 BE                     JSR    FILL_LINE       
+   205 004522                              .EOP   (0)             
+    40 004522             @END                                     ; end of code
+base address restored to $C00043+$0003
+    41 C00046                              .END                    ; end base directive
+    42 C00046                              .END                    ; end module directive
+    43 C00046                              .ENDM                  
+   206 C00046                                                     
+   207 C00046                              .ENDIF                 
+   208 C00046                                                     
+   209 C00046                              .PATCH ($4392)         
+module set as _+17298
+    17 C00046                              .MODULE _+17298          ; append '_' to address for module name
+    18 C00046 [=004392]   @STEP1           =      17298 && $3FFFFF ; convert rom address to absolute...
+    19 C00046 [=004392]   @STEP3           =      @STEP1          
+    20 C00046 [=000000]   @TESTBANK        =      ^17298 && $01    ; note possible 32k adjust.
+    21 C00046                                                     
+    22 C00046                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    24 C00046                              .ELSE                  
+    25 C00046 [=004392]   @ND              =      @STEP3          
+    26 C00046                              .ENDIF                 
+    27 C00046 00                           .DCB   ^@ND             ; write destination file offset
+    28 C00047 43                           .DCB   >@ND            
+    29 C00048 92                           .DCB   <@ND            
+    30 C00049                                                     
+    31 C00049                                                      ; DATA LENGTH SECTION.
+    32 C00049 [=000003]   @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C00049 00                           .DCB   >@DATA_LENGTH   
+    34 C0004A 03                           .DCB   <@DATA_LENGTH   
+base address set as $004392
+    35 004392                              .BASE  17298            ; set address to assemble code at
+    36 004392             @BEGIN                                   ; start of code
+    37 004392                              .ENDM                  
+memory 16-bit
+   210 004392                              .MEM   16              
+   211 004392 A9 80 00                     LDA    #$0080           ; new offset for BOLD fonts
+   212 004395                              .EOP   (0)             
+    40 004395             @END                                     ; end of code
+base address restored to $C0004B+$0003
+    41 C0004E                              .END                    ; end base directive
+    42 C0004E                              .END                    ; end module directive
+    43 C0004E                              .ENDM                  
+   213 C0004E                                                     
+   214 C0004E                              .PATCH ($439B)         
+module set as _+17307
+    17 C0004E                              .MODULE _+17307          ; append '_' to address for module name
+    18 C0004E [=00439B]   @STEP1           =      17307 && $3FFFFF ; convert rom address to absolute...
+    19 C0004E [=00439B]   @STEP3           =      @STEP1          
+    20 C0004E [=000000]   @TESTBANK        =      ^17307 && $01    ; note possible 32k adjust.
+    21 C0004E                                                     
+    22 C0004E                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    24 C0004E                              .ELSE                  
+    25 C0004E [=00439B]   @ND              =      @STEP3          
+    26 C0004E                              .ENDIF                 
+    27 C0004E 00                           .DCB   ^@ND             ; write destination file offset
+    28 C0004F 43                           .DCB   >@ND            
+    29 C00050 9B                           .DCB   <@ND            
+    30 C00051                                                     
+    31 C00051                                                      ; DATA LENGTH SECTION.
+    32 C00051 [=000003]   @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C00051 00                           .DCB   >@DATA_LENGTH   
+    34 C00052 03                           .DCB   <@DATA_LENGTH   
+base address set as $00439B
+    35 00439B                              .BASE  17307            ; set address to assemble code at
+    36 00439B             @BEGIN                                   ; start of code
+    37 00439B                              .ENDM                  
+memory 16-bit
+   215 00439B                              .MEM   16              
+   216 00439B A9 00 01                     LDA    #$0100           ; new offset for SMALL fonts
+   217 00439E                              .EOP   (0)             
+    40 00439E             @END                                     ; end of code
+base address restored to $C00053+$0003
+    41 C00056                              .END                    ; end base directive
+    42 C00056                              .END                    ; end module directive
+    43 C00056                              .ENDM                  
+   218 C00056                                                     
+   219 C00056                              .PATCH ($4451)         
+module set as _+17489
+    17 C00056                              .MODULE _+17489          ; append '_' to address for module name
+    18 C00056 [=004451]   @STEP1           =      17489 && $3FFFFF ; convert rom address to absolute...
+    19 C00056 [=004451]   @STEP3           =      @STEP1          
+    20 C00056 [=000000]   @TESTBANK        =      ^17489 && $01    ; note possible 32k adjust.
+    21 C00056                                                     
+    22 C00056                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    24 C00056                              .ELSE                  
+    25 C00056 [=004451]   @ND              =      @STEP3          
+    26 C00056                              .ENDIF                 
+    27 C00056 00                           .DCB   ^@ND             ; write destination file offset
+    28 C00057 44                           .DCB   >@ND            
+    29 C00058 51                           .DCB   <@ND            
+    30 C00059                                                     
+    31 C00059                                                      ; DATA LENGTH SECTION.
+    32 C00059 [=000001]   @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C00059 00                           .DCB   >@DATA_LENGTH   
+    34 C0005A 01                           .DCB   <@DATA_LENGTH   
+base address set as $004451
+    35 004451                              .BASE  17489            ; set address to assemble code at
+    36 004451             @BEGIN                                   ; start of code
+    37 004451                              .ENDM                  
+   220 004451 EA                           NOP                     ; shorten the offset to RAM where the text will be blitted
+   221 004452                              .EOP   (0)             
+    40 004452             @END                                     ; end of code
+base address restored to $C0005B+$0001
+    41 C0005C                              .END                    ; end base directive
+    42 C0005C                              .END                    ; end module directive
+    43 C0005C                              .ENDM                  
+   222 C0005C                                                     
+   223 C0005C                              .PATCH ($4461)          ; draws text into RAM before being DMA'd to video RAM
+module set as _+17505
+    17 C0005C                              .MODULE _+17505          ; append '_' to address for module name
+    18 C0005C [=004461]   @STEP1           =      17505 && $3FFFFF ; convert rom address to absolute...
+    19 C0005C [=004461]   @STEP3           =      @STEP1          
+    20 C0005C [=000000]   @TESTBANK        =      ^17505 && $01    ; note possible 32k adjust.
+    21 C0005C                                                     
+    22 C0005C                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    24 C0005C                              .ELSE                  
+    25 C0005C [=004461]   @ND              =      @STEP3          
+    26 C0005C                              .ENDIF                 
+    27 C0005C 00                           .DCB   ^@ND             ; write destination file offset
+    28 C0005D 44                           .DCB   >@ND            
+    29 C0005E 61                           .DCB   <@ND            
+    30 C0005F                                                     
+    31 C0005F                                                      ; DATA LENGTH SECTION.
+    32 C0005F [=00002F]   @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C0005F 00                           .DCB   >@DATA_LENGTH   
+    34 C00060 2F                           .DCB   <@DATA_LENGTH   
+base address set as $004461
+    35 004461                              .BASE  17505            ; set address to assemble code at
+    36 004461             @BEGIN                                   ; start of code
+    37 004461                              .ENDM                  
+auto-detect bitlength enabled
+   224 004461                              .DETECT ON              
+index 16-bit
+   225 004461                              .INDEX 16              
+memory 16-bit
+   226 004461                              .MEM   16              
+   227 004461                                                     
+   228 004461 08                           PHP                    
+memory 16-bit
+index 16-bit
+   229 004462 C2 30                        REP    #$30            
+   230 004464 A9 08 00                     LDA    #$0008          
+   231 004467 85 12                        STA    $12             
+   232 004469                                                     
+   233 004469             NEXTROW                                 
+   234 004469                                                     
+   235 004469 AD 00 0A                     LDA    MID_COL          ; check subcolumn
+   236 00446C D0 07                        BNE    +               
+   237 00446E A9 FF FF                     LDA    #$FFFF          
+   238 004471 97 06                        STA    [$06],Y         
+   239 004473 97 0C                        STA    [$0C],Y         
+   240 004475                                                     
+   241 004475             +                                       
+memory 8-bit
+   242 004475 E2 20                        SEP    #$20             ; 8-bit M
+   243 004477 5A                           PHY                    
+   244 004478                                                     
+   245 004478 AD 4A 09                     LDA    $094A           
+   246 00447B D0 01                        BNE    +               
+   247 00447D C8                           INY                    
+   248 00447E                                                      ; write two rows simultaneously to provide better speed
+   249 00447E                              .IF    VFW_ENABLED = 1 
+VFW code ENABLED
+   250 00447E                              .ECHO  "VFW code ENABLED"
+   251 00447E 20 00 C0    +                JSR    VFW_CODE        
+   252 004481                                                     
+   266 004481                              .ENDIF                 
+   267 004481                                                     
+   268 004481                                                     
+   269 004481 7A          +                PLY                    
+memory 16-bit
+   270 004482 C2 20                        REP    #$20            
+   271 004484 E8                           INX                     ; move to next char row
+   272 004485 C8                           INY                    
+   273 004486 C8                           INY                     ; skip a memory location as every other byte is the second bitplane
+   274 004487 C6 12                        DEC    $12             
+   275 004489 D0 DE                        BNE    NEXTROW         
+   276 00448B                                                     
+   277 00448B                              .IF    VFW_ENABLED = 1 
+   278 00448B                                                      ; buggy, causes crashes
+   279 00448B 20 69 C0                     JSR    TEST_COL        
+   280 00448E                              .ENDIF                 
+   281 00448E                                                     
+   282 00448E 28                           PLP                    
+   283 00448F 60                           RTS                    
+   284 004490                                                     
+   285 004490                              .EOP   (0)             
+    40 004490             @END                                     ; end of code
+base address restored to $C00061+$002F
+    41 C00090                              .END                    ; end base directive
+    42 C00090                              .END                    ; end module directive
+    43 C00090                              .ENDM                  
+   286 C00090                                                     
+   287 C00090                              .PATCH ($44B0)         
+module set as _+17584
+    17 C00090                              .MODULE _+17584          ; append '_' to address for module name
+    18 C00090 [=0044B0]   @STEP1           =      17584 && $3FFFFF ; convert rom address to absolute...
+    19 C00090 [=0044B0]   @STEP3           =      @STEP1          
+    20 C00090 [=000000]   @TESTBANK        =      ^17584 && $01    ; note possible 32k adjust.
+    21 C00090                                                     
+    22 C00090                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    24 C00090                              .ELSE                  
+    25 C00090 [=0044B0]   @ND              =      @STEP3          
+    26 C00090                              .ENDIF                 
+    27 C00090 00                           .DCB   ^@ND             ; write destination file offset
+    28 C00091 44                           .DCB   >@ND            
+    29 C00092 B0                           .DCB   <@ND            
+    30 C00093                                                     
+    31 C00093                                                      ; DATA LENGTH SECTION.
+    32 C00093 [=000002]   @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C00093 00                           .DCB   >@DATA_LENGTH   
+    34 C00094 02                           .DCB   <@DATA_LENGTH   
+base address set as $0044B0
+    35 0044B0                              .BASE  17584            ; set address to assemble code at
+    36 0044B0             @BEGIN                                   ; start of code
+    37 0044B0                              .ENDM                  
+memory 8-bit
+   288 0044B0                              .MEM   8               
+   289 0044B0 A9 0E                        LDA    #$0E             ; multiplier = $0E = 14 (new byte size of a character)
+   290 0044B2                              .EOP   (0)             
+    40 0044B2             @END                                     ; end of code
+base address restored to $C00095+$0002
+    41 C00097                              .END                    ; end base directive
+    42 C00097                              .END                    ; end module directive
+    43 C00097                              .ENDM                  
+   291 C00097                                                     
+   292 C00097                              .PATCH ($44CB)         
+module set as _+17611
+    17 C00097                              .MODULE _+17611          ; append '_' to address for module name
+    18 C00097 [=0044CB]   @STEP1           =      17611 && $3FFFFF ; convert rom address to absolute...
+    19 C00097 [=0044CB]   @STEP3           =      @STEP1          
+    20 C00097 [=000000]   @TESTBANK        =      ^17611 && $01    ; note possible 32k adjust.
+    21 C00097                                                     
+    22 C00097                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    24 C00097                              .ELSE                  
+    25 C00097 [=0044CB]   @ND              =      @STEP3          
+    26 C00097                              .ENDIF                 
+    27 C00097 00                           .DCB   ^@ND             ; write destination file offset
+    28 C00098 44                           .DCB   >@ND            
+    29 C00099 CB                           .DCB   <@ND            
+    30 C0009A                                                     
+    31 C0009A                                                      ; DATA LENGTH SECTION.
+    32 C0009A [=000002]   @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C0009A 00                           .DCB   >@DATA_LENGTH   
+    34 C0009B 02                           .DCB   <@DATA_LENGTH   
+base address set as $0044CB
+    35 0044CB                              .BASE  17611            ; set address to assemble code at
+    36 0044CB             @BEGIN                                   ; start of code
+    37 0044CB                              .ENDM                  
+memory 8-bit
+   293 0044CB                              .MEM   8               
+   294 0044CB A9 0E                        LDA    #$0E             ; multiplier = $0E = 14 (new byte size of a character)
+   295 0044CD                              .EOP   (0)             
+    40 0044CD             @END                                     ; end of code
+base address restored to $C0009C+$0002
+    41 C0009E                              .END                    ; end base directive
+    42 C0009E                              .END                    ; end module directive
+    43 C0009E                              .ENDM                  
+   296 C0009E                                                     
+   297 C0009E                              .PATCH ($44F6)         
+module set as _+17654
+    17 C0009E                              .MODULE _+17654          ; append '_' to address for module name
+    18 C0009E [=0044F6]   @STEP1           =      17654 && $3FFFFF ; convert rom address to absolute...
+    19 C0009E [=0044F6]   @STEP3           =      @STEP1          
+    20 C0009E [=000000]   @TESTBANK        =      ^17654 && $01    ; note possible 32k adjust.
+    21 C0009E                                                     
+    22 C0009E                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    24 C0009E                              .ELSE                  
+    25 C0009E [=0044F6]   @ND              =      @STEP3          
+    26 C0009E                              .ENDIF                 
+    27 C0009E 00                           .DCB   ^@ND             ; write destination file offset
+    28 C0009F 44                           .DCB   >@ND            
+    29 C000A0 F6                           .DCB   <@ND            
+    30 C000A1                                                     
+    31 C000A1                                                      ; DATA LENGTH SECTION.
+    32 C000A1 [=000003]   @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C000A1 00                           .DCB   >@DATA_LENGTH   
+    34 C000A2 03                           .DCB   <@DATA_LENGTH   
+base address set as $0044F6
+    35 0044F6                              .BASE  17654            ; set address to assemble code at
+    36 0044F6             @BEGIN                                   ; start of code
+    37 0044F6                              .ENDM                  
+memory 16-bit
+   298 0044F6                              .MEM   16              
+   299 0044F6 C9 10 00                     CMP    #$0010           ; Change the number of columns to fill up when during a [BREAK] from 8 to 16
+   300 0044F9                              .EOP   (0)             
+    40 0044F9             @END                                     ; end of code
+base address restored to $C000A3+$0003
+    41 C000A6                              .END                    ; end base directive
+    42 C000A6                              .END                    ; end module directive
+    43 C000A6                              .ENDM                  
+   301 C000A6                                                     
+   302 C000A6                              .PATCH ($44FB)         
+module set as _+17659
+    17 C000A6                              .MODULE _+17659          ; append '_' to address for module name
+    18 C000A6 [=0044FB]   @STEP1           =      17659 && $3FFFFF ; convert rom address to absolute...
+    19 C000A6 [=0044FB]   @STEP3           =      @STEP1          
+    20 C000A6 [=000000]   @TESTBANK        =      ^17659 && $01    ; note possible 32k adjust.
+    21 C000A6                                                     
+    22 C000A6                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    24 C000A6                              .ELSE                  
+    25 C000A6 [=0044FB]   @ND              =      @STEP3          
+    26 C000A6                              .ENDIF                 
+    27 C000A6 00                           .DCB   ^@ND             ; write destination file offset
+    28 C000A7 44                           .DCB   >@ND            
+    29 C000A8 FB                           .DCB   <@ND            
+    30 C000A9                                                     
+    31 C000A9                                                      ; DATA LENGTH SECTION.
+    32 C000A9 [=000003]   @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C000A9 00                           .DCB   >@DATA_LENGTH   
+    34 C000AA 03                           .DCB   <@DATA_LENGTH   
+base address set as $0044FB
+    35 0044FB                              .BASE  17659            ; set address to assemble code at
+    36 0044FB             @BEGIN                                   ; start of code
+    37 0044FB                              .ENDM                  
+memory 16-bit
+   303 0044FB                              .MEM   16              
+   304 0044FB A9 3E 00                     LDA    #$003E           ; The character to use when filling up the columns
+   305 0044FE                              .EOP   (0)             
+    40 0044FE             @END                                     ; end of code
+base address restored to $C000AB+$0003
+    41 C000AE                              .END                    ; end base directive
+    42 C000AE                              .END                    ; end module directive
+    43 C000AE                              .ENDM                  
+   306 C000AE                                                     
+   307 C000AE                              .INCSRC "dict.asm"      
+   308 C000AE                                                      ; ****************************************************
+   309 C000AE                                                      ; *  Dictionary lookup code for Akazukin Chacha RPG  *
+   310 C000AE                                                      ; *  ©2006 David Santos                              *
+   311 C000AE                                                      ; ****************************************************
+   312 C000AE                                                     
+   313 C000AE                              .PATCH (DICT_CODE)     
+module set as _+48144
+    17 C000AE                              .MODULE _+48144          ; append '_' to address for module name
+    18 C000AE [=00BC10]   @STEP1           =      48144 && $3FFFFF ; convert rom address to absolute...
+    19 C000AE [=00BC10]   @STEP3           =      @STEP1          
+    20 C000AE [=000000]   @TESTBANK        =      ^48144 && $01    ; note possible 32k adjust.
+    21 C000AE                                                     
+    22 C000AE                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    24 C000AE                              .ELSE                  
+    25 C000AE [=00BC10]   @ND              =      @STEP3          
+    26 C000AE                              .ENDIF                 
+    27 C000AE 00                           .DCB   ^@ND             ; write destination file offset
+    28 C000AF BC                           .DCB   >@ND            
+    29 C000B0 10                           .DCB   <@ND            
+    30 C000B1                                                     
+    31 C000B1                                                      ; DATA LENGTH SECTION.
+    32 C000B1 [=00006A]   @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C000B1 00                           .DCB   >@DATA_LENGTH   
+    34 C000B2 6A                           .DCB   <@DATA_LENGTH   
+base address set as $00BC10
+    35 00BC10                              .BASE  48144            ; set address to assemble code at
+    36 00BC10             @BEGIN                                   ; start of code
+    37 00BC10                              .ENDM                  
+auto-detect bitlength enabled
+   314 00BC10                              .DETECT ON              
+index 16-bit
+   315 00BC10                              .INDEX 16              
+memory 16-bit
+   316 00BC10                              .MEM   16              
+   317 00BC10 DA                           PHX                     ; Save X
+   318 00BC11 18                           CLC                    
+   319 00BC12 E9 30 00                     SBC    #$0030           ; move code from 31 to 00 to make it a useful index
+   320 00BC15 0A                           ASL    A               
+   321 00BC16 0A                           ASL    A                ; Multiply by 4 (4 bytes per table entry)
+   322 00BC17 AA                           TAX                     ; now it's an index into our table
+   323 00BC18 A5 00                        LDA    $00             
+   324 00BC1A 48                           PHA                     ; save the current script pointer low address
+   325 00BC1B A5 02                        LDA    $02              ; and high address
+   326 00BC1D 48                           PHA                    
+   327 00BC1E BF 52 BC C0                  LDA    $C00000+TBLDCT,X
+   328 00BC22 85 00                        STA    $00              ; get address of the dictionary entry
+   329 00BC24 BF 54 BC C0                  LDA    $C00000+TBLDCT+2,X ; and make it the current script pointer
+   330 00BC28 85 02                        STA    $02             
+   331 00BC2A                                                     
+   332 00BC2A 20 00 BE                     JSR    WRAP_CODE        ; are we up for a line wrap?
+   333 00BC2D                                                     
+   334 00BC2D             NEXTCODE                                
+   335 00BC2D A7 00                        LDA    [$00]            ; Get the script code pointed to by the address
+   336 00BC2F 29 FF 00                     AND    #$00FF           ; we're 16-bit, so filter out the high byte
+   337 00BC32 E6 00                        INC    $00              ; move pointer
+   338 00BC34 C9 00 00                     CMP    #$0000           ; $00 marks end of dictionary entry
+   339 00BC37 F0 0F                        BEQ    RESUME          
+   340 00BC39                                                     
+   341 00BC39 E9 80 00                     SBC    #$0080           ; subtract $80
+   342 00BC3C 18                           CLC                    
+   343 00BC3D 6D 44 09                     ADC    $0944            ; add offset to alternate font sets
+   344 00BC40 8D 42 09                     STA    $0942           
+   345 00BC43 20 39 44                     JSR    $4439            ; go print out one character
+   346 00BC46 80 E5                        BRA    NEXTCODE         ; now do the next one
+   347 00BC48                                                     
+   348 00BC48             RESUME                                  
+   349 00BC48 68                           PLA                    
+   350 00BC49 85 02                        STA    $02              ; restore the old script pointer
+   351 00BC4B 68                           PLA                    
+   352 00BC4C 85 00                        STA    $00             
+   353 00BC4E FA                           PLX                     ; restore x
+   354 00BC4F 4C CD 3F                     JMP    $3FCD            ; go back for the rest of the script
+   355 00BC52                                                     
+   356 00BC52                                                      ; Dictionary starts at
+   357 00BC52             TBLDCT                                  
+   358 00BC52 00 C6 C5                     .DL    _CHACHA_ + $C00000 ; $31
+   359 00BC55 00                           .DB    $00             
+   360 00BC56 07 C6 C5                     .DL    _SHIINE_ + $C00000
+   361 00BC59 00                           .DB    $00             
+   362 00BC5A 0E C6 C5                     .DL    _RIIYA_ + $C00000
+   363 00BC5D 00                           .DB    $00             
+   364 00BC5E 14 C6 C5                     .DL    _SERAVI_ + $C00000
+   365 00BC61 00                           .DB    $00             
+   366 00BC62 1B C6 C5                     .DL    _TAB_ + $C00000 
+   367 00BC65 00                           .DB    $00             
+   368 00BC66 20 C6 C5                     .DL    _GREATM_ + $C00000
+   369 00BC69 00                           .DB    $00             
+   370 00BC6A 2D C6 C5                     .DL    _POPNTA_ + $C00000
+   371 00BC6D 00                           .DB    $00             
+   372 00BC6E 35 C6 C5                     .DL    _NIPOPO_ + $C00000
+   373 00BC71 00                           .DB    $00             
+   374 00BC72 3C C6 C5                     .DL    _HOORI_ + $C00000
+   375 00BC75 00                           .DB    $00             
+   376 00BC76 41 C6 C5                     .DL    _ROORI_ + $C00000
+   377 00BC79 00                           .DB    $00             
+   378 00BC7A                                                     
+   379 00BC7A                              .EOP   (0)             
+    40 00BC7A             @END                                     ; end of code
+base address restored to $C000B3+$006A
+    41 C0011D                              .END                    ; end base directive
+    42 C0011D                              .END                    ; end module directive
+    43 C0011D                              .ENDM                  
+   380 C0011D                                                     
+   381 C0011D                                                      ; Basic dictionary entries
+   382 C0011D                                                     
+   383 C0011D                              .PATCH (DICT_TBL)      
+module set as _+378368
+    17 C0011D                              .MODULE _+378368         ; append '_' to address for module name
+    18 C0011D [=05C600]   @STEP1           =      378368 && $3FFFFF ; convert rom address to absolute...
+    19 C0011D [=05C600]   @STEP3           =      @STEP1          
+    20 C0011D [=000001]   @TESTBANK        =      ^378368 && $01   ; note possible 32k adjust.
+    21 C0011D                                                     
+    22 C0011D                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    24 C0011D                              .ELSE                  
+    25 C0011D [=05C600]   @ND              =      @STEP3          
+    26 C0011D                              .ENDIF                 
+    27 C0011D 05                           .DCB   ^@ND             ; write destination file offset
+    28 C0011E C6                           .DCB   >@ND            
+    29 C0011F 00                           .DCB   <@ND            
+    30 C00120                                                     
+    31 C00120                                                      ; DATA LENGTH SECTION.
+    32 C00120 [=000046]   @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C00120 00                           .DCB   >@DATA_LENGTH   
+    34 C00121 46                           .DCB   <@DATA_LENGTH   
+base address set as $05C600
+    35 05C600                              .BASE  378368           ; set address to assemble code at
+    36 05C600             @BEGIN                                   ; start of code
+    37 05C600                              .ENDM                  
+   384 05C600                                                     
+   385 05C600 [000006]    _CHACHA_         .ASC   "Chacha"        
+   386 05C606 00                           .DB    $00             
+   387 05C607 [000006]    _SHIINE_         .ASC   "Shiine"        
+   388 05C60D 00                           .DB    $00             
+   389 05C60E [000005]    _RIIYA_          .ASC   "Riiya"         
+   390 05C613 00                           .DB    $00             
+   391 05C614 [000006]    _SERAVI_         .ASC   "Seravi"        
+   392 05C61A 00                           .DB    $00             
+   393 05C61B BE BE BE BE _TAB_            .ASC   "    "          
+   394 05C61F 00                           .DB    $00             
+   395 05C620 [00000C]    _GREATM_         .ASC   "Great Mother"  
+   396 05C62C 00                           .DB    $00             
+   397 05C62D [000007]    _POPNTA_         .ASC   "Poponta"       
+   398 05C634 00                           .DB    $00             
+   399 05C635 [000006]    _NIPOPO_         .ASC   "Nipopo"        
+   400 05C63B 00                           .DB    $00             
+   401 05C63C 87 A8 A5 B2 _HOORI_          .ASC   "Holy"          
+   402 05C640 00                           .DB    $00             
+   403 05C641 91 A8 A5 B2 _ROORI_          .ASC   "Roly"          
+   404 05C645 00                           .DB    $00             
+   405 05C646                                                     
+   406 05C646                              .EOP   (0)             
+    40 05C646             @END                                     ; end of code
+base address restored to $C00122+$0046
+    41 C00168                              .END                    ; end base directive
+    42 C00168                              .END                    ; end module directive
+    43 C00168                              .ENDM                  
+   407 C00168                              .INCSRC "autowrap.asm"  
+   408 C00168                                                      ; *************************************************
+   409 C00168                                                      ; *  Auto line-wrap code for Akazukin Chacha RPG  *
+   410 C00168                                                      ; *  ©2006 David Santos                           *
+   411 C00168                                                      ; *************************************************
+   412 C00168                                                     
+   413 C00168                              .PATCH (WRAP_CODE)     
+module set as _+48640
+    17 C00168                              .MODULE _+48640          ; append '_' to address for module name
+    18 C00168 [=00BE00]   @STEP1           =      48640 && $3FFFFF ; convert rom address to absolute...
+    19 C00168 [=00BE00]   @STEP3           =      @STEP1          
+    20 C00168 [=000000]   @TESTBANK        =      ^48640 && $01    ; note possible 32k adjust.
+    21 C00168                                                     
+    22 C00168                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    24 C00168                              .ELSE                  
+    25 C00168 [=00BE00]   @ND              =      @STEP3          
+    26 C00168                              .ENDIF                 
+    27 C00168 00                           .DCB   ^@ND             ; write destination file offset
+    28 C00169 BE                           .DCB   >@ND            
+    29 C0016A 00                           .DCB   <@ND            
+    30 C0016B                                                     
+    31 C0016B                                                      ; DATA LENGTH SECTION.
+    32 C0016B [=000091]   @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C0016B 00                           .DCB   >@DATA_LENGTH   
+    34 C0016C 91                           .DCB   <@DATA_LENGTH   
+base address set as $00BE00
+    35 00BE00                              .BASE  48640            ; set address to assemble code at
+    36 00BE00             @BEGIN                                   ; start of code
+    37 00BE00                              .ENDM                  
+   414 00BE00                                                     
+auto-detect bitlength enabled
+   415 00BE00                              .DETECT ON              
+index 16-bit
+   416 00BE00                              .INDEX 16              
+memory 8-bit
+   417 00BE00                              .MEM   8               
+   418 00BE00                                                     
+   419 00BE00 08                           PHP                    
+memory 16-bit
+index 16-bit
+   420 00BE01 C2 30                        REP    #$30            
+   421 00BE03 48                           PHA                     ; Save the current command (usually a space)
+   422 00BE04 A5 00                        LDA    $00             
+   423 00BE06 48                           PHA                    
+   424 00BE07 A5 02                        LDA    $02             
+   425 00BE09 48                           PHA                     ; Save the current pointer
+   426 00BE0A 9C 04 0A                     STZ    CTR_COL          ; Zero out my column counter
+   427 00BE0D AD 34 09                     LDA    $0934            ; get blurb type
+   428 00BE10 AA                           TAX                     ; index into blurb width table
+   429 00BE11 BF 58 BE C0                  LDA    $C00000 + TBLBLURBWIDTH,X ; Get the blurb column width
+   430 00BE15 29 FF 00                     AND    #$00FF          
+   431 00BE18 8D 06 0A                     STA    BLURB_W          ; save it
+   432 00BE1B E6 00                        INC    $00              ; move to next script code
+   433 00BE1D             NEXTCHAR                                
+   434 00BE1D A7 00                        LDA    [$00]           
+   435 00BE1F 29 FF 00                     AND    #$00FF          
+   436 00BE22 E6 00                        INC    $00             
+   437 00BE24 C9 80 00                     CMP    #$0080           ; Check if it's normal text
+   438 00BE27 90 0A                        BLT    ISENDOFLINE     
+   439 00BE29 C9 BE 00                     CMP    #$00BE           ; If it's a space
+   440 00BE2C F0 08                        BEQ    CHECKWRAP        ; then we should check how many additional columns we counted
+   441 00BE2E EE 04 0A                     INC    CTR_COL          ; Keep counting columns
+   442 00BE31 80 EA                        BRA    NEXTCHAR         ; and go back for more
+   443 00BE33                                                     
+   444 00BE33 EE 04 0A    ISENDOFLINE      INC    CTR_COL          ; End of the line, INC one more time before we check for a wrap
+   445 00BE36                                                     
+   446 00BE36             CHECKWRAP                               
+   447 00BE36 AD 04 0A                     LDA    CTR_COL         
+   448 00BE39 6D 46 09                     ADC    $0946           
+   449 00BE3C CD 06 0A                     CMP    BLURB_W         
+   450 00BE3F 90 0D                        BCC    DONOTWRAP       
+   451 00BE41                                                     
+   452 00BE41                              .IF    VFW_ENABLED = 1 
+   453 00BE41 20 60 BE                     JSR    FILL_LINE       
+   456 00BE44                              .ENDIF                 
+   457 00BE44                                                     
+   458 00BE44                                                      ; Check if we should move text to a new blurb ?
+   459 00BE44                                                     
+   460 00BE44 68                           PLA                    
+   461 00BE45 85 02                        STA    $02             
+   462 00BE47 68                           PLA                    
+   463 00BE48 85 00                        STA    $00             
+   464 00BE4A 68                           PLA                    
+   465 00BE4B 28                           PLP                    
+   466 00BE4C 38                           SEC                    
+   467 00BE4D 60                           RTS                    
+   468 00BE4E                                                     
+   469 00BE4E             DONOTWRAP                               
+   470 00BE4E 68                           PLA                    
+   471 00BE4F 85 02                        STA    $02             
+   472 00BE51 68                           PLA                    
+   473 00BE52 85 00                        STA    $00             
+   474 00BE54 68                           PLA                    
+   475 00BE55 28                           PLP                    
+   476 00BE56 18                           CLC                    
+   477 00BE57 60                           RTS                    
+   478 00BE58                                                     
+   479 00BE58                                                      ; !   !   !       ?
+   480 00BE58 [000008]    TBLBLURBWIDTH    .DB    $10,$0A,$08,$08,$08,$10,$10,$10
+   481 00BE60                                                      ; TBLBlurbHeight        .db $03,$03,$02,$02,$01,$03,$04,$03
+   482 00BE60                                                     
+   483 00BE60             FILL_LINE                               
+memory 16-bit
+   484 00BE60                              .MEM   16              
+   485 00BE60                                                      ; PHP
+   486 00BE60 AD 46 09                     LDA    $0946           
+   487 00BE63 C9 10 00                     CMP    #$0010          
+   488 00BE66 B0 0B                        BCS    +               
+   489 00BE68 A9 3E 00                     LDA    #$003E          
+   490 00BE6B 8D 42 09                     STA    $0942           
+   491 00BE6E 20 39 44                     JSR    $4439           
+   492 00BE71 80 ED                        BRA    FILL_LINE       
+   493 00BE73                                                     
+   494 00BE73 9C 46 09    +                STZ    $0946           
+   495 00BE76 9C 02 0A                     STZ    MID_CHAR        
+   496 00BE79 9C 00 0A                     STZ    MID_COL         
+   497 00BE7C EE 48 09                     INC    $0948           
+   498 00BE7F AD 38 09                     LDA    $0938           
+   499 00BE82 18                           CLC                    
+   500 00BE83 69 80 00                     ADC    #$0080          
+   501 00BE86 8D 38 09                     STA    $0938           
+   502 00BE89                                                      ; PLP
+   503 00BE89 60                           RTS                    
+   504 00BE8A                                                     
+   505 00BE8A             PRE_CLR                                 
+memory 16-bit
+   506 00BE8A                              .MEM   16              
+   507 00BE8A                                                     
+   508 00BE8A 9C 02 0A                     STZ    MID_CHAR        
+   509 00BE8D 9C 00 0A                     STZ    MID_COL         
+   510 00BE90 60                           RTS                    
+   511 00BE91                                                     
+   512 00BE91                              .EOP   (0)             
+    40 00BE91             @END                                     ; end of code
+base address restored to $C0016D+$0091
+    41 C001FE                              .END                    ; end base directive
+    42 C001FE                              .END                    ; end module directive
+    43 C001FE                              .ENDM                  
+   513 C001FE                              .IF    VFW_ENABLED = 1 
+   514 C001FE                              .INCSRC "vfw.asm"       
+   515 C001FE                                                     
+   516 C001FE                              .PATCH (VFW_CODE)      
+module set as _+49152
+    17 C001FE                              .MODULE _+49152          ; append '_' to address for module name
+    18 C001FE [=00C000]   @STEP1           =      49152 && $3FFFFF ; convert rom address to absolute...
+    19 C001FE [=00C000]   @STEP3           =      @STEP1          
+    20 C001FE [=000000]   @TESTBANK        =      ^49152 && $01    ; note possible 32k adjust.
+    21 C001FE                                                     
+    22 C001FE                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    24 C001FE                              .ELSE                  
+    25 C001FE [=00C000]   @ND              =      @STEP3          
+    26 C001FE                              .ENDIF                 
+    27 C001FE 00                           .DCB   ^@ND             ; write destination file offset
+    28 C001FF C0                           .DCB   >@ND            
+    29 C00200 00                           .DCB   <@ND            
+    30 C00201                                                     
+    31 C00201                                                      ; DATA LENGTH SECTION.
+    32 C00201 [=0000D8]   @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C00201 00                           .DCB   >@DATA_LENGTH   
+    34 C00202 D8                           .DCB   <@DATA_LENGTH   
+base address set as $00C000
+    35 00C000                              .BASE  49152            ; set address to assemble code at
+    36 00C000             @BEGIN                                   ; start of code
+    37 00C000                              .ENDM                  
+auto-detect bitlength enabled
+   517 00C000                              .DETECT ON              
+index 16-bit
+   518 00C000                              .INDEX 16              
+memory 8-bit
+   519 00C000                              .MEM   8               
+   520 00C000                                                     
+   521 00C000 08                           PHP                    
+   522 00C001 DA                           PHX                    
+   523 00C002                                                      ; remember, we're in 8-bit M 16-bit X
+   524 00C002 AD 02 0A                     LDA    MID_CHAR         ; Check if we're mid-char
+   525 00C005 F0 24                        BEQ    CHARSTART       
+   526 00C007                                                      ; we're in the middle of character, Shift Left
+   527 00C007 BF 00 00 D5                  LDA    $D50000,X        ; get top 8
+   528 00C00B 0A                           ASL    A               
+   529 00C00C 0A                           ASL    A               
+   530 00C00D 0A                           ASL    A               
+   531 00C00E 0A                           ASL    A               
+   532 00C00F 09 0F                        ORA    #$0F            
+   533 00C011 37 06                        AND    [$06],Y         
+   534 00C013 97 06                        STA    [$06],Y         
+   535 00C015                                                     
+   536 00C015 A5 12                        LDA    $12             
+   537 00C017 C9 03                        CMP    #$03            
+   538 00C019 90 0E                        BCC    +               
+   539 00C01B                                                     
+   540 00C01B BF 08 00 D5                  LDA    $D50008,X        ; get bottom 4
+   541 00C01F 0A                           ASL    A               
+   542 00C020 0A                           ASL    A               
+   543 00C021 0A                           ASL    A               
+   544 00C022 0A                           ASL    A               
+   545 00C023 09 0F                        ORA    #$0F            
+   546 00C025 37 0C                        AND    [$0C],Y         
+   547 00C027 97 0C                        STA    [$0C],Y         
+   548 00C029                                                     
+   549 00C029 80 3B       +                BRA    OUT             
+   550 00C02B                                                     
+   551 00C02B AD 00 0A    CHARSTART        LDA    MID_COL          ; subcolumn
+   552 00C02E F0 24                        BEQ    COLSTART        
+   553 00C030                                                      ; middle of column, shift right
+   554 00C030 BF 00 00 D5                  LDA    $D50000,X        ; get top 4
+   555 00C034 4A                           LSR    A               
+   556 00C035 4A                           LSR    A               
+   557 00C036 4A                           LSR    A               
+   558 00C037 4A                           LSR    A               
+   559 00C038 09 F0                        ORA    #$F0            
+   560 00C03A 37 06                        AND    [$06],Y         
+   561 00C03C 97 06                        STA    [$06],Y         
+   562 00C03E                                                     
+   563 00C03E A5 12                        LDA    $12             
+   564 00C040 C9 03                        CMP    #$03            
+   565 00C042 90 0E                        BCC    +               
+   566 00C044                                                     
+   567 00C044 BF 08 00 D5                  LDA    $D50008,X        ; get top 4
+   568 00C048 4A                           LSR    A               
+   569 00C049 4A                           LSR    A               
+   570 00C04A 4A                           LSR    A               
+   571 00C04B 4A                           LSR    A               
+   572 00C04C 09 F0                        ORA    #$F0            
+   573 00C04E 37 0C                        AND    [$0C],Y         
+   574 00C050 97 0C                        STA    [$0C],Y         
+   575 00C052                                                     
+   576 00C052 80 12       +                BRA    OUT             
+   577 00C054                                                     
+   578 00C054                                                      ; don't shift
+   579 00C054 BF 00 00 D5 COLSTART         LDA    $D50000,X        ; get top 4
+   580 00C058 97 06                        STA    [$06],Y         
+   581 00C05A                                                     
+   582 00C05A A5 12                        LDA    $12             
+   583 00C05C C9 03                        CMP    #$03            
+   584 00C05E 90 06                        BCC    OUT             
+   585 00C060                                                     
+   586 00C060 BF 08 00 D5                  LDA    $D50008,X        ; get top 4
+   587 00C064 97 0C                        STA    [$0C],Y         
+   588 00C066                                                     
+   589 00C066 FA          OUT              PLX                    
+   590 00C067 28                           PLP                    
+   591 00C068 60                           RTS                    
+   592 00C069                                                     
+   593 00C069                                                     
+   594 00C069             TEST_COL                                
+   595 00C069 08                           PHP                    
+   596 00C06A DA                           PHX                    
+memory 16-bit
+index 16-bit
+   597 00C06B C2 30                        REP    #$30             ; 8-bit mem, idx
+   598 00C06D AD 02 0A                     LDA    MID_CHAR         ; check subchar
+   599 00C070 F0 0B                        BEQ    TEST_CHARSTART  
+   600 00C072                                                      ; mid-char ONLY occurs if previous char was aligned to column and half width
+   601 00C072                                                      ; and current char is fullwidth
+   602 00C072 A9 01 00                     LDA    #$0001          
+   603 00C075 8D 00 0A                     STA    MID_COL          ; set subcol
+   604 00C078 9C 02 0A                     STZ    MID_CHAR         ; clear subchar
+   605 00C07B 80 47                        BRA    TEST_OUT        
+   606 00C07D                                                     
+   607 00C07D             TEST_CHARSTART                          
+   608 00C07D AD 00 0A                     LDA    MID_COL          ; check subcolumn
+   609 00C080 F0 22                        BEQ    TEST_COLSTART   
+   610 00C082                                                      ; new char, mid-col
+   611 00C082 AD 42 09                     LDA    $0942            ; load char offset
+   612 00C085 38                           SEC                    
+   613 00C086 ED 44 09                     SBC    $0944           
+   614 00C089 AA                           TAX                    
+memory 8-bit
+   615 00C08A E2 20                        SEP    #$20            
+   616 00C08C BF 00 C1 C0                  LDA    $C00000 + FONTWIDTH,X
+   617 00C090 F0 08                        BEQ    +               
+   618 00C092                                                      ; new char, mid-col, half width
+   619 00C092 9C 02 0A                     STZ    MID_CHAR         ; clear subchar
+   620 00C095 9C 00 0A                     STZ    MID_COL          ; clear subcol
+   621 00C098 80 2A                        BRA    TEST_OUT        
+   622 00C09A             +                                        ; new char, mid-col, full width
+   623 00C09A A9 01                        LDA    #$01            
+   624 00C09C 8D 02 0A                     STA    MID_CHAR         ; set subchar
+   625 00C09F 9C 00 0A                     STZ    MID_COL          ; clear subcol
+   626 00C0A2 80 20                        BRA    TEST_OUT        
+   627 00C0A4                                                     
+   628 00C0A4             TEST_COLSTART                           
+   629 00C0A4 AD 42 09                     LDA    $0942            ; load char offset
+   630 00C0A7 38                           SEC                    
+   631 00C0A8 ED 44 09                     SBC    $0944           
+   632 00C0AB AA                           TAX                    
+memory 8-bit
+   633 00C0AC E2 20                        SEP    #$20            
+   634 00C0AE BF 00 C1 C0                  LDA    $C00000 + FONTWIDTH,X
+   635 00C0B2 F0 0A                        BEQ    +               
+   636 00C0B4                                                      ; new char, new col, half width
+   637 00C0B4 A9 01                        LDA    #$01            
+   638 00C0B6 8D 00 0A                     STA    MID_COL          ; set subcol
+   639 00C0B9 9C 02 0A                     STZ    MID_CHAR         ; Clear subchar
+   640 00C0BC 80 06                        BRA    TEST_OUT        
+   641 00C0BE             +                                        ; new char, new col, full width
+   642 00C0BE 9C 02 0A                     STZ    MID_CHAR         ; clear subchar
+   643 00C0C1 9C 00 0A                     STZ    MID_COL          ; clear subcol
+   644 00C0C4             TEST_OUT                                
+memory 16-bit
+index 16-bit
+   645 00C0C4 C2 30                        REP    #$30             ; 16-bit mem, idx
+   646 00C0C6 AD 02 0A                     LDA    MID_CHAR         ; Check subchar
+   647 00C0C9 F0 02                        BEQ    +               
+   648 00C0CB                                                     
+   649 00C0CB C6 00                        DEC    $00              ; re-do current character
+   650 00C0CD                                                     
+   651 00C0CD AD 00 0A    +                LDA    MID_COL          ; Check subchar
+   652 00C0D0 F0 03                        BEQ    +               
+   653 00C0D2 CE 46 09                     DEC    $0946           
+   654 00C0D5                                                     
+   655 00C0D5 FA          +                PLX                    
+   656 00C0D6 28                           PLP                    
+   657 00C0D7 60                           RTS                    
+   658 00C0D8                                                     
+   659 00C0D8                              .EOP   (0)             
+    40 00C0D8             @END                                     ; end of code
+base address restored to $C00203+$00D8
+    41 C002DB                              .END                    ; end base directive
+    42 C002DB                              .END                    ; end module directive
+    43 C002DB                              .ENDM                  
+   660 C002DB                                                     
+   661 C002DB                                                      ; since all thw widths are the same, we should be able to dispense with this...
+   662 C002DB                                                     
+   663 C002DB                              .PATCH (FONTWIDTH)     
+module set as _+49408
+    17 C002DB                              .MODULE _+49408          ; append '_' to address for module name
+    18 C002DB [=00C100]   @STEP1           =      49408 && $3FFFFF ; convert rom address to absolute...
+    19 C002DB [=00C100]   @STEP3           =      @STEP1          
+    20 C002DB [=000000]   @TESTBANK        =      ^49408 && $01    ; note possible 32k adjust.
+    21 C002DB                                                     
+    22 C002DB                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    24 C002DB                              .ELSE                  
+    25 C002DB [=00C100]   @ND              =      @STEP3          
+    26 C002DB                              .ENDIF                 
+    27 C002DB 00                           .DCB   ^@ND             ; write destination file offset
+    28 C002DC C1                           .DCB   >@ND            
+    29 C002DD 00                           .DCB   <@ND            
+    30 C002DE                                                     
+    31 C002DE                                                      ; DATA LENGTH SECTION.
+    32 C002DE [=000080]   @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C002DE 00                           .DCB   >@DATA_LENGTH   
+    34 C002DF 80                           .DCB   <@DATA_LENGTH   
+base address set as $00C100
+    35 00C100                              .BASE  49408            ; set address to assemble code at
+    36 00C100             @BEGIN                                   ; start of code
+    37 00C100                              .ENDM                  
+   664 00C100                                                     
+   665 00C100                                                      ; FontWidth:
+   666 00C100                                                     
+   667 00C100                                                      ; A  B  C  D  E  F  G  H  I  J  K  L  M  N  O  P
+   668 00C100 [000010]                     .DB    00,00,00,00,00,00,00,00,01,00,00,00,00,00,00,00
+   669 00C110                                                      ; Q  R  S  T  U  V  W  X  Y  Z  a  b  c  d  e  f
+   670 00C110 [000010]                     .DB    00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,01
+   671 00C120                                                      ; g  h  i  j  k  l  m  n  o  p  q  r  s  t  u  v
+   672 00C120 [000010]                     .DB    00,00,01,01,00,01,00,00,00,00,00,01,00,01,00,00
+   673 00C130                                                      ; w  x  y  z  0  1  2  3  4  5  6  7  8  9 sp
+   674 00C130 [000010]                     .DB    00,00,00,00,00,01,00,00,00,00,00,00,00,00,01,01
+   675 00C140                                                      ; .  ,  ;  :  !     ?     "  '  ~  @  #  %  ^  &
+   676 00C140 [000010]                     .DB    01,01,01,01,01,00,00,00,00,01,00,00,00,00,00,00
+   677 00C150                                                      ; *  -  =  _  + ep  (  )  <  >  [  ]  {  }
+   678 00C150 [000010]                     .DB    00,00,00,00,00,00,01,01,00,00,01,01,01,01,00,00
+   679 00C160                                                     
+   680 00C160 [000010]                     .DB    00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00
+   681 00C170                                                     
+   682 00C170 [000010]                     .DB    00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00
+   683 00C180                                                     
+   684 00C180                              .EOP   (0)             
+    40 00C180             @END                                     ; end of code
+base address restored to $C002E0+$0080
+    41 C00360                              .END                    ; end base directive
+    42 C00360                              .END                    ; end module directive
+    43 C00360                              .ENDM                  
+   685 C00360                              .ENDIF                 
+   686 C00360                                                     
+   687 C00360                              .PATCH ($158000)       
+module set as _+1409024
+    17 C00360                              .MODULE _+1409024        ; append '_' to address for module name
+    18 C00360 [=158000]   @STEP1           =      1409024 && $3FFFFF ; convert rom address to absolute...
+    19 C00360 [=158000]   @STEP3           =      @STEP1          
+    20 C00360 [=000001]   @TESTBANK        =      ^1409024 && $01  ; note possible 32k adjust.
+    21 C00360                                                     
+    22 C00360                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    24 C00360                              .ELSE                  
+    25 C00360 [=158000]   @ND              =      @STEP3          
+    26 C00360                              .ENDIF                 
+    27 C00360 15                           .DCB   ^@ND             ; write destination file offset
+    28 C00361 80                           .DCB   >@ND            
+    29 C00362 00                           .DCB   <@ND            
+    30 C00363                                                     
+    31 C00363                                                      ; DATA LENGTH SECTION.
+    32 C00363 [=001501]   @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C00363 15                           .DCB   >@DATA_LENGTH   
+    34 C00364 01                           .DCB   <@DATA_LENGTH   
+base address set as $158000
+    35 158000                              .BASE  1409024          ; set address to assemble code at
+    36 158000             @BEGIN                                   ; start of code
+    37 158000                              .ENDM                  
+   688 158000                              .IF    VFW_ENABLED = 1 
+   689 158000 [001501]                     .INCBIN "rsrc\fontvfw.bin"
+   692 159501                              .ENDIF                 
+   693 159501                              .EOP   (0)             
+    40 159501             @END                                     ; end of code
+base address restored to $C00365+$1501
+    41 C01866                              .END                    ; end base directive
+    42 C01866                              .END                    ; end module directive
+    43 C01866                              .ENDM                  
+   694 C01866                                                     
+   695 C01866                              .PATCH ($B397)         
+module set as _+45975
+    17 C01866                              .MODULE _+45975          ; append '_' to address for module name
+    18 C01866 [=00B397]   @STEP1           =      45975 && $3FFFFF ; convert rom address to absolute...
+    19 C01866 [=00B397]   @STEP3           =      @STEP1          
+    20 C01866 [=000000]   @TESTBANK        =      ^45975 && $01    ; note possible 32k adjust.
+    21 C01866                                                     
+    22 C01866                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    24 C01866                              .ELSE                  
+    25 C01866 [=00B397]   @ND              =      @STEP3          
+    26 C01866                              .ENDIF                 
+    27 C01866 00                           .DCB   ^@ND             ; write destination file offset
+    28 C01867 B3                           .DCB   >@ND            
+    29 C01868 97                           .DCB   <@ND            
+    30 C01869                                                     
+    31 C01869                                                      ; DATA LENGTH SECTION.
+    32 C01869 [=000005]   @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C01869 00                           .DCB   >@DATA_LENGTH   
+    34 C0186A 05                           .DCB   <@DATA_LENGTH   
+base address set as $00B397
+    35 00B397                              .BASE  45975            ; set address to assemble code at
+    36 00B397             @BEGIN                                   ; start of code
+    37 00B397                              .ENDM                  
+index 8-bit
+   696 00B397                              .INDEX 8               
+memory 16-bit
+   697 00B397                              .MEM   16              
+   698 00B397 A9 7C E2                     LDA    #!WELCOME_MSG_PTR
+   699 00B39A A2 C3                        LDX    #^WELCOME_MSG_PTR + $C0
+   700 00B39C                              .EOP   (0)             
+    40 00B39C             @END                                     ; end of code
+base address restored to $C0186B+$0005
+    41 C01870                              .END                    ; end base directive
+    42 C01870                              .END                    ; end module directive
+    43 C01870                              .ENDM                  
+   701 C01870                                                     
+   702 C01870                              .PATCH ($B529)         
+module set as _+46377
+    17 C01870                              .MODULE _+46377          ; append '_' to address for module name
+    18 C01870 [=00B529]   @STEP1           =      46377 && $3FFFFF ; convert rom address to absolute...
+    19 C01870 [=00B529]   @STEP3           =      @STEP1          
+    20 C01870 [=000000]   @TESTBANK        =      ^46377 && $01    ; note possible 32k adjust.
+    21 C01870                                                     
+    22 C01870                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    24 C01870                              .ELSE                  
+    25 C01870 [=00B529]   @ND              =      @STEP3          
+    26 C01870                              .ENDIF                 
+    27 C01870 00                           .DCB   ^@ND             ; write destination file offset
+    28 C01871 B5                           .DCB   >@ND            
+    29 C01872 29                           .DCB   <@ND            
+    30 C01873                                                     
+    31 C01873                                                      ; DATA LENGTH SECTION.
+    32 C01873 [=000009]   @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C01873 00                           .DCB   >@DATA_LENGTH   
+    34 C01874 09                           .DCB   <@DATA_LENGTH   
+base address set as $00B529
+    35 00B529                              .BASE  46377            ; set address to assemble code at
+    36 00B529             @BEGIN                                   ; start of code
+    37 00B529                              .ENDM                  
+memory 16-bit
+   703 00B529                              .MEM   16              
+   704 00B529 A9 99 E2                     LDA    #!START_MSG_PTR 
+   705 00B52C 8D 0A 09                     STA    $090A           
+   706 00B52F A9 C3 00                     LDA    #^START_MSG_PTR + $C0
+   707 00B532                              .EOP   (0)             
+    40 00B532             @END                                     ; end of code
+base address restored to $C01875+$0009
+    41 C0187E                              .END                    ; end base directive
+    42 C0187E                              .END                    ; end module directive
+    43 C0187E                              .ENDM                  
+   708 C0187E                                                     
+   709 C0187E                              .PATCH (WELCOME_MSG_PTR)
+module set as _+254588
+    17 C0187E                              .MODULE _+254588         ; append '_' to address for module name
+    18 C0187E [=03E27C]   @STEP1           =      254588 && $3FFFFF ; convert rom address to absolute...
+    19 C0187E [=03E27C]   @STEP3           =      @STEP1          
+    20 C0187E [=000001]   @TESTBANK        =      ^254588 && $01   ; note possible 32k adjust.
+    21 C0187E                                                     
+    22 C0187E                              .IF    IPS_SMCHDR = IPS_SMCHDR_YES
+    24 C0187E                              .ELSE                  
+    25 C0187E [=03E27C]   @ND              =      @STEP3          
+    26 C0187E                              .ENDIF                 
+    27 C0187E 03                           .DCB   ^@ND             ; write destination file offset
+    28 C0187F E2                           .DCB   >@ND            
+    29 C01880 7C                           .DCB   <@ND            
+    30 C01881                                                     
+    31 C01881                                                      ; DATA LENGTH SECTION.
+    32 C01881 [=000050]   @DATA_LENGTH     =      @END - @BEGIN    ; write patch length
+    33 C01881 00                           .DCB   >@DATA_LENGTH   
+    34 C01882 50                           .DCB   <@DATA_LENGTH   
+base address set as $03E27C
+    35 03E27C                              .BASE  254588           ; set address to assemble code at
+    36 03E27C             @BEGIN                                   ; start of code
+    37 03E27C                              .ENDM                  
+   710 03E27C [00001D]                     .ASC   "Which one do you wanna play?", 0
+   711 03E299                                                     
+   712 03E299 [000018]    START_MSG_PTR    .ASC   $20, "Press ",$14, "START",$13," to play",$C5,0
+   713 03E2B1 [00001B]    SAVE_MSG         .ASC   "Wanna Save? Save Don't Save",0
+   714 03E2CC                                                     
+   715 03E2CC                              .EOP   (0)             
+    40 03E2CC             @END                                     ; end of code
+base address restored to $C01883+$0050
+    41 C018D3                              .END                    ; end base directive
+    42 C018D3                              .END                    ; end module directive
+    43 C018D3                              .ENDM                  
+   716 C018D3                                                     
+   717 C018D3                                                      ; AA6E Chapter pointers!
+   718 C018D3                                                     
+   719 C018D3                              .IPSCLOSE (0)              ; Close IPS Output File.
+   101 C018D3                              .IF    IPS_OBJ = IPS_OBJ_NO
+   102 C018D3 45 4F 46                     .DB    "EOF"           
+   103 C018D6                              .ENDIF                 
+   104 C018D6                              .ENDM                  
+   720 C018D6                                                     
+   721 C018D6                                                     
+   722 C018D6                                                     
+   723 C018D6                                                     
+
+000000-C018D6
+errors=0
+lines=723
+statements=723
+symbols=217/40960
+modules=22/32768
+source=23856/2097152
+                                                                                                                                                                                                                                                                                                                                                                                                                                                 
