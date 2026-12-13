@@ -1,12 +1,13 @@
 # Akazukin Chacha RPG: English Translation Patch
 
 A fan translation of the Super Famicom game **Akazukin Chacha** (赤ずきんチャチャ, Tomy, 1995).
-The original hack dates from 2006 and was built with x816 and a set of VB6 tools. The ASM has
-since been ported to **ca65/ld65** (commit `44cb840`).
+The original hack dates from 2006 and was built with x816. The ASM has
+since been ported to **ca65/ld65** (commit `44cb840`), part of
+[cc65](https://github.com/oliverschmidt/cc65); see §10 for where to get it.
 
 This document collects what is known about the ROM so far: its layout, RAM usage, the text
 encoding and script format, and where the script and its pointers are. It was put together from
-`src/`, `tools/` (VB6 sources), `tables/`, `docs/`, `translations/`, and checks against the ROM.
+`src/`, `tables/`, `docs/`, `translations/`, the 2006 tools, and checks against the ROM.
 Anything marked *(?)* is a guess or comes from a note that was never confirmed.
 
 ---
@@ -19,15 +20,15 @@ Anything marked *(?)* is a guess or comes from a note that was never confirmed.
 | `src/rsrc/` | Prebuilt font binaries: `FONTVFW.BIN` (variable-width, used by default), `FONT8X14.BIN`, `FONT.BIN`, `FONTDATA.BIN`. |
 | `tables/` | TBL files for the original Japanese encoding and for the hacked English encoding (see §5). |
 | `res/` | Font artwork (`MAINFONT.BMP/PSD`, `FONTVFW*.BMP/PSD`, `mainfont 8x16.bmp`) used to build the font binaries. |
-| `tools/` | VB6 tool sources (DeScripter, ReScripter, Font Replacer, Tiler, table editor, disassembler). `tools-old/` is a near-identical copy. |
+| `tools/` | Python tools: script extractor and translation checker (§6.4–6.5), inserter (§10), font converter (§4), tile, palette and map tools (§3.4–3.7). |
 | `script/` | Japanese script dumps. `SCRIPT1-4.TXT` and `script*_unicode.txt` are UTF-16LE; `*.acc` are working copies. |
-| `translations/` | English (and one Tagalog) scripts in the ReScripter input format (see §6.3). |
+| `translations/` | Early English (and one Tagalog) drafts in the 2006 insertion format (see §6.3). |
 | `docs/` | Research notes (`ROM.TXT`, `RAM.TXT`, `CODE.txt`, `KEWL.CSV`, `dictionary.txt`, `Kanjifying.txt`, trace logs), plus general SNES reference docs. |
 | `rom/` | Working ROMs, save states, SRAM, emulator usage logs, and older copies of `ROM.TXT` and `RAM.TXT`. |
 | `saves/` | Snes9x save states of the clean ROM, named after what they show (`*.state`, see below). Used by `tools/palettes.py` (§3.7). |
 | `AkazukinChaChaExplorer/` | WPF explorer and translation editor (.NET 8): script banks with balloon previews in the English or Japanese font, tile sheets, maps. Saves translations as JSON with the new offsets and pointer changes. Everything it knows about the game is in its `Config/*.json`. See its `README.md`. |
 | `gfx/` | Output of the Python tools: `gfx/extracted/` (tile sheets), `gfx/maps/` (rendered maps). |
-| `bin/` | 2006-era Windows toolchain: x816, IPS.EXE, Snes9x, ZSNES, bsnes, SNESEDIT, TLP, BGMAPPER, Lunar Address, the compiled `ACCFontRep.exe`. |
+| `bin/` | 2006-era Windows toolchain: x816, IPS.EXE, Snes9x, ZSNES, bsnes, SNESEDIT, TLP, BGMAPPER, Lunar Address. |
 | `trans.cfg`, `COMPILE.BAT` | ld65 linker config and build script. |
 
 ### ROM files
@@ -127,9 +128,9 @@ this `$Cx` form, stored little-endian (`00 00 C6` points to `$C6:0000`).
 | `$050000`–`$05FD04` | `$C5:0000` | **Script block 3.** 64,772 bytes. |
 | `$060000`–`$063FB5` | `$C6:0000` | **Script block 4:** opening village; the first text in the game. 16,309 bytes. |
 | `$064000` | `$C6:4000` | Sprite (metasprite) definitions. See `docs/64000.TXT` and §3.3. |
-| `$074014` | `$C7:4014` | A BG tilemap edited with the ACC Tiler tool. |
+| `$074014` | `$C7:4014` | A BG tilemap that uses the 2bpp tiles at `$0E0000`. |
 | `$0C0000`–`$14FFFF` | `$CC:`–`$D4:` | Uncompressed graphics (§3.4). |
-| `$0E0000` | `$CE:0000` | 2bpp menu/UI graphics: small font, icons, name plates (§3.4). The ACC Tiler tool uses these. |
+| `$0E0000` | `$CE:0000` | 2bpp menu/UI graphics: small font, icons, name plates (§3.4). The tilemap at `$074014` uses these. |
 | `$158000`–`$15EFFF` | `$D5:8000` | **Main dialogue font**: 1,024 glyphs of 16×14 (§4). The blitter reads it as `$D5:0000,X`. `$15F000`–`$15FFFF` is `$FF`. |
 | `$160000` | `$D6:0000` | A `JMP` jump table of unknown purpose *(?)*. |
 
@@ -440,8 +441,7 @@ so they don't give absolute palettes.
   * Normal: `$0000`
   * Bold: `$0100` (`LDA #$0100` at `$C0:4392`)
   * "Lazy": a scribbly font for tired or dismayed lines. `$0200` (`LDA #$0200` at `$C0:439B`)
-* Kanji start at glyph index 640 (`$280`): `glyph = $280 + (code − $FD80)`. This comes from the
-  table editor in `frmMainCha.frm`.
+* Kanji start at glyph index 640 (`$280`): `glyph = $280 + (code − $FD80)`.
 
 ### Translated
 
@@ -454,9 +454,8 @@ so they don't give absolute palettes.
   space, and a few others) take 4 pixels instead of 8. `FontWidth` (`$C0:C100`) holds 1 byte per
   glyph: `1` = 4 px, `0` = 8 px. The blitter shifts each glyph by a nibble when it starts
   mid-column.
-* `ACCFontRep.exe` (`tools/frmFontyMain.frm`) converts a BMP laid out as 6 columns of 64
-  characters into this format. Its "direct" mode writes the result to `$158000` in the ROM.
-* `tools/bmp2font.py` does the same conversion in Python, byte for byte:
+* `tools/bmp2font.py` converts a BMP laid out as 6 columns of 64 characters into this format,
+  byte for byte the same as the 2006 converter that made the existing binaries:
 
   ```
   python tools/bmp2font.py                                   # check the known BMP -> BIN pairs
@@ -468,7 +467,7 @@ so they don't give absolute palettes.
     set. Black (`RGB(0,0,0)`) is ink.
   * **Binary layout:** 14 bytes per glyph, one byte per row, most significant bit = leftmost
     pixel, bits inverted. Glyphs run down each column.
-  * **The old tool's off-by-one is kept:** `ACCFontRep` writes each glyph's rows at index `j−1`.
+  * **The 2006 converter's off-by-one is kept:** it wrote each glyph's rows at index `j−1`.
     So every glyph in the binary is **one row higher** than in the image, and its 14th byte is
     row 0 of the next glyph. The converter copies this so its output matches the existing files.
 * **Which art produced which binary:**
@@ -519,7 +518,7 @@ and `tables/Akazukin Cha Cha (J) (JIS).tbl`.
 
 ### 5.2 Original control codes (`FF xx`)
 
-From `tools/frmScript.frm` (DeScripter). In the table, "ptr24" means a 3-byte `$Cx` pointer and
+In the table, "ptr24" means a 3-byte `$Cx` pointer and
 "flag16" means a word equal to `flag_byte * 8 + bit`.
 
 | Code | Args | Meaning |
@@ -557,8 +556,7 @@ skip the argument bytes and carry on with the text.
 
 The table covers `FF 00`–`FF 2F`. `FF 02`, `07`, `08` and `0B` go to a routine that does nothing
 (`$4120`). `FF 02`, `07` and `08` still take 2 argument bytes, and `FF 29`–`FF 2F` also go to
-`$4120`. This table is the authority on argument sizes. It agrees with DeScripter for every code
-DeScripter knows.
+`$4120`. This table is the authority on argument sizes.
 
 **Text effects (`FF 0F` / `FF 0A`).** These let a line of dialogue make a character do something:
 show an emote, jump, turn or walk. The text engine sets `$0346` (busy) and calls back through
@@ -627,12 +625,12 @@ are dictionary entries and bytes `$80` and up are glyphs. The tables are
 | `9A`–`B3` | `a`–`z` |
 | `B4`–`BD` | `0`–`9` |
 | `BE` | space (the word-wrap code checks for this byte) |
-| `BF`… | Punctuation, in this order (ReScripter's `Pattern` string): `BF`=space2, `C0` `.`, `C1` `,`, `C2` `;`, `C3` `:`, `C4` `!`, `C5` (unused), `C6` `?`, `C7` (unused), `C8` `"`, `C9` `'`, `CA` `~`, `CB` `@`, `CC` `#`, `CD` `%`, `CE` `^`, `CF` `&`, `D0` `*`, `D1` `-`, `D2` `=`, `D3` `_`, `D4` `+`, `D5` `…`, `D6` `(`, `D7` `)`, `D8` `<`, `D9` `>`, `DA` `[`, `DB` `]`, `DC` `{`, `DD` `}` |
+| `BF`… | Punctuation, in this order: `BF`=space2, `C0` `.`, `C1` `,`, `C2` `;`, `C3` `:`, `C4` `!`, `C5` (unused), `C6` `?`, `C7` (unused), `C8` `"`, `C9` `'`, `CA` `~`, `CB` `@`, `CC` `#`, `CD` `%`, `CE` `^`, `CF` `&`, `D0` `*`, `D1` `-`, `D2` `=`, `D3` `_`, `D4` `+`, `D5` `…`, `D6` `(`, `D7` `)`, `D8` `<`, `D9` `>`, `DA` `[`, `DB` `]`, `DC` `{`, `DD` `}` |
 | `FC`–`FF` | `[PAW]`, `[TEARDROP]`, `[NOTE]`, `[HEART]` |
 
 ### 5.4 Blurb (speech balloon) types
 
-From the ReScripter comments and the `TBLBlurbWidth` table in `AUTOWRAP.ASM`. Widths are in
+From the `TBLBlurbWidth` table in `AUTOWRAP.ASM`. Widths are in
 8-pixel English characters; "EX" marks the spiky balloon used for shouting or surprise.
 
 | Code | Name | Width × lines |
@@ -661,8 +659,8 @@ Codes `$31`–`$3A` expand to strings from `TBLDCT` (`DICT.ASM`). The expansion 
 | `36` | Great Mother |
 | `37` | Poponta |
 | `38` | Nipopo |
-| `39` | Holy (written "Holly" in ReScripter) |
-| `3A` | Roly (written "Lolly" in ReScripter) |
+| `39` | Holy (written "Holly" in the 2006 drafts) |
+| `3A` | Roly (written "Lolly" in the 2006 drafts) |
 
 ### 5.6 Story flags (`SET`/`CLEAR`/`TEST FLAG`)
 
@@ -671,7 +669,7 @@ between dialogue and event scripts**.
 
 **Argument:** `flag16` is a little-endian word `W`, where `byte = W >> 3` and `bit = W & 7`. Bit 0
 is the least-significant bit: the mask table at `$C0:0942` is `01 02 04 08 10 20 40 80`, and the
-inverted masks follow at `$C0:094A`. The dump and ReScripter write a flag as `&Hbyte,bit`. So
+inverted masks follow at `$C0:094A`. The dump writes a flag as `&Hbyte,bit`. So
 `[SET FLAG A &H25,1]` is the bytes `FF 05 29 01` and sets bit 1 (mask `$02`) of `$7E:0559`.
 
 | Code | Handler | Routine | Effect |
@@ -793,18 +791,18 @@ line of text).
 
 ## 6. Script files and tools
 
-### 6.1 Script blocks (inputs to DeScripter)
+### 6.1 Script blocks
 
-```
-RipScript "Script1", &H3E27A, &H3FFC9
-RipScript "Script2", &H40000, &H4FFBE
-RipScript "Script3", &H50000, &H5FD04
-RipScript "Script4", &H60000, &H63FB5
-```
+| Block | File offsets |
+|---|---|
+| Script1 | `$3E27A`–`$3FFC9` |
+| Script2 | `$40000`–`$4FFBE` |
+| Script3 | `$50000`–`$5FD04` |
+| Script4 | `$60000`–`$63FB5` |
 
-### 6.2 Dump format (`docs/accscript.txt`, `script/*.TXT`)
+### 6.2 Old dump format (`docs/accscript.txt`, `script/*.TXT`)
 
-DeScripter writes the Japanese text in ISO-2022-JP (with the `ESC $ B` and `ESC ( J` escape
+These 2006 dumps hold the Japanese text in ISO-2022-JP (with the `ESC $ B` and `ESC ( J` escape
 sequences). `docs/Notes.txt` says the encoding is EUC, but that is wrong. The `script/` copies
 were later converted to UTF-16LE. The dump looks like this:
 
@@ -815,13 +813,13 @@ were later converted to UTF-16LE. The dump looks like this:
 [DLABEL]$C3E2FD[0D][17][0F][00][SAVEBIRD][BLURB1]…[END]
 ```
 
-* `&hXXXXX,` gives the file offsets of the 3-byte pointers to the string. DeScripter finds them
-  by searching for the `$Cx` address in the range `$4D39`–`$32000`.
+* `&hXXXXX,` gives the file offsets of the 3-byte pointers to the string, found by searching
+  for the `$Cx` address in the range `$4D39`–`$32000`.
 * `[DLABEL]$Cxxxxx` defines a label at a CPU address. `[RLABEL]$Cxxxxx` references one, from
   `[JUMP]`, `[CHOICEn]`, or `[TEST FLAG]`.
 * `[xx]` is a raw byte.
 
-### 6.3 Insertion format (`translations/*.txt`, read by ReScripter)
+### 6.3 Old insertion format (`translations/*.txt`)
 
 ```
 &h60000            <- line 1: file offset to start writing the text at
@@ -833,12 +831,12 @@ Yes                <- line 2: use dictionary compression (Yes/No)
 STOP               <- stop processing
 ```
 
-For each line, ReScripter encodes the text with the hacked encoding and writes it at the current
-offset, then writes `offset + $C00000` to the pointer location given at the start of the line.
-After all lines are written it resolves `RLABEL`/`DLABEL` across the file. A line with no
-pointer is written without updating any pointer.
+For each line, the 2006 inserter encoded the text with the hacked encoding and writes it at the current
+offset, then wrote `offset + $C00000` to the pointer location given at the start of the line.
+After all lines were written it resolved `RLABEL`/`DLABEL` across the file. A line with no
+pointer was written without updating any pointer.
 
-Tags ReScripter understands: `TAB NORMAL /B /I BOLD B SMALL ITALIC I BLURB1-8 JUMP CHACHA SHIINE
+Tags in these files: `TAB NORMAL /B /I BOLD B SMALL ITALIC I BLURB1-8 JUMP CHACHA SHIINE
 RIIYA/RIYA SERAVI BREAK END CHOICE2-5/CHOOSE2-5 PAUSE PAW(S) TEARDROP NOTE HEART RLABEL DLABEL`,
 `TEST FLAG A x,y`, `SET FLAG A x,y`, `CLEAR FLAG A x,y`, and `[hex]` for a raw byte.
 
@@ -946,21 +944,8 @@ For example, dropping the `[JUMP @C62099]` from one of the chapter 1 villagers (
 stop the carnival scene from ever playing, is reported as `@C61F73: logic tag 3 should be [JUMP
 @C62099], found [END]`.
 
-The old ReScripter format (§6.3) writes absolute pointer locations and `RLABEL`/`DLABEL` pairs per
+The old insertion format (§6.3) writes absolute pointer locations and `RLABEL`/`DLABEL` pairs per
 file, which is why it doesn't carry over between translations.
-
-### 6.6 Tools (`tools/`, VB6)
-
-| Project | Exe | Purpose |
-|---|---|---|
-| `DeScripter.vbp` (`frmScript.frm`) | `Scripter.exe` | Dumps the 4 script blocks to `accscript.txt` using the JIS table. |
-| `Chacha scripter.vbp` (`frmReScriptMain.frm`) | | ReScripter: inserts a translation file into `aka.smc`. |
-| `ReScripter.vbp` (`frmScripter.frm`) | | An earlier, minimal string encoder. |
-| `Project1.vbp` (`Form2.frm`) | | An older ReScripter with fixed-width pointer columns. |
-| `Font Replacer.vbp` (`frmFontyMain.frm`) | `ACCFontRep.exe` | Converts a BMP into the 8×14 font and writes it at `$158000`. |
-| `CHACHAED.VBP` (`frmMainCha.frm`) | | Table editor: views glyphs at `$158000` and assigns table entries, including kanji `FD80+`. |
-| `ACC Tiler.vbp` (`frmTilerMain.frm`) | | Tilemap editor for `$74014` using the 2bpp tiles at `$E0000`. |
-| `SNESDIs.vbp` (`frmDis.frm`) | `SNESDIs.exe` | A 65816 disassembler. `docs/111.TXT` and `222.TXT` are its opcode tables. |
 
 ---
 
@@ -1024,7 +1009,7 @@ text_offset, first_control_byte, pointer_location_1, pointer_location_2, ...
 
 This section summarizes `tools/extract_script.py` run on the clean ROM. Every piece of dialogue
 is reached through a 24-bit `$Cx` pointer, so translated text **can be moved and resized**,
-provided every pointer to it is rewritten. That is how the old ReScripter worked: it wrote each
+provided every pointer to it is rewritten. That is how the 2006 inserter worked: it wrote each
 string at a new offset and then updated the pointer location given on that line.
 
 **How strings are reached** (1,654 strings):
@@ -1041,7 +1026,7 @@ string at a new offset and then updated the pointer location given on that line.
 | Type | Count | Where | Notes |
 |---|---|---|---|
 | `c3_record` | 1,713 | Bank `$C3`, `$30000`–`$3E279` | Records describing NPCs or events. The pointer follows a word of `0004`, `0000` or `0002`; for example `$30C44`: `04 00 [2C 1C C6]`. Probably the `$17`-byte records per map read at `$C0:6BBE` (`docs/ARRGH.TXT`). Most NPC dialogue comes from here. |
-| `text_*` | 1,157 | Inside the script | Arguments of `JUMP`, `CHOICEn` and `TEST FLAG`. Relocated through labels, as ReScripter did. |
+| `text_*` | 1,157 | Inside the script | Arguments of `JUMP`, `CHOICEn` and `TEST FLAG`. Relocated through labels. |
 | `c1_table` | 233 | Bank `$C1` | 229 of these form one table of packed 3-byte pointers at `$C1:0B79`–`$C1:0E27`, all into block 2 (`$C4xxxx`). Purpose unknown; possibly item or system messages *(?)*. The other 4 (`$1125C`, `$11262`, `$13610`, `$16574`) are scattered matches in the same bank, labeled only by their bank, and not checked. |
 | `event_0006` | 178 | Banks `$C2`/`$C3` | Event command `0006` "start dialogue": `06 00 [LL HH Cx]`. |
 | `code_c0?` | 29 | Bank `$C0` | Byte matches in the code bank. Most of them belong to the two tables below. The rest (`$4D38`, `$59E7`, `$602F`, `$7A05`, `$B83F`) have not been checked and may be accidental. |
@@ -1094,7 +1079,7 @@ translation.
    before `$xxFFFF`. Pointers are 24-bit, so text can go in any bank, including free space or an
    expanded ROM, as long as each string stays within one bank.
 6. **Strings end at `[JUMP]` as well as `[END]`.** The bytes after a `[JUMP]` begin a new string
-   with its own pointers. DeScripter splits only at `[END]`.
+   with its own pointers. The 2006 dumps split only at `[END]`.
 
 Every row of `pointers.tsv` found by byte search is a **candidate**. The `?` types (`code_c0?`,
 `other?`) especially need checking by hand.
@@ -1209,6 +1194,12 @@ The text engine is in bank `$C0`. The original routines are:
 
 ## 10. Build
 
+The patch is assembled with **cc65** (its `ca65` assembler and `ld65` linker). The project page
+is <https://github.com/oliverschmidt/cc65>. For Windows, download the snapshot build
+<https://sourceforge.net/projects/cc65/files/cc65-snapshot-win64.zip>, unzip it, and add its
+`bin` folder to `PATH`. `COMPILE.BAT` adds `C:\Tools\compilers\cc65\bin`; change that line if you
+unzip it somewhere else.
+
 ```bat
 ca65 --cpu 65816 -I src -o obj/trans.o src/trans.asm
 ld65 -C trans.cfg -o patch.ips obj/trans.o
@@ -1255,8 +1246,8 @@ These were found while writing this document and have not been fixed.
 2. **The charmap also converts the IPS magic strings.** `.charmap` maps `A`–`Z` to `$80+`, so
    `IPSOpen`/`IPSClose` emit `P\x80TCH` and `\x84\x8E\x85` instead of `PATCH`/`EOF`. You can see this
    in the first bytes of `patch.ips`.
-3. **The charmap disagrees with ReScripter and the table for punctuation.** `TRANS.ASM` maps
-   `.`→`$C1`, `,`→`$C2`, `!`→`$C5`. ReScripter's `Pattern` and `HACKED.TB2` use `.`=`$C0`,
+3. **The charmap disagrees with the table for punctuation.** `TRANS.ASM` maps
+   `.`→`$C1`, `,`→`$C2`, `!`→`$C5`. §5.3 and `HACKED.TB2` use `.`=`$C0`,
    `,`=`$C1`, `!`=`$C4`. `?`=`$C6` matches in both.
 4. **`DICT_TBL = $5C600` is inside script block 3** (`$50000`–`$5FD04`); a string starts exactly at
    `$5C600`. The 2006 ROM (`AKA.SMC`) also put the dictionary there, so block 3 strings in that

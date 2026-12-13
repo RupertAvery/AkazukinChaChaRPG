@@ -15,7 +15,7 @@ Image layout (53x896 in the existing art)
     column 1  glyphs $40-$7F  . , ; : ! ? " ' ~ @ ...    }
     column 2-3  glyphs $80-$FF   bold set
     column 4-5  glyphs $100-$17F small/italic set
-    The glyph order matches ReScripter's Pattern string (README 5.3).
+    The glyph order is the translated encoding's (README 5.3).
 
 Binary format
 -------------
@@ -23,11 +23,11 @@ Binary format
     pixel, bits inverted (0 = ink, 1 = background).  Glyphs run down each
     column, so column l starts at l*896.
 
-    This reproduces tools/frmFontyMain.frm (ACCFontRep.exe) exactly,
+    This reproduces the 2006 converter that made the existing binaries exactly,
     including its off-by-one: it writes each glyph's rows at index j-1, so
     every glyph is shifted up one row and its last byte is row 0 of the next
     glyph.  The very last byte comes from the pixels to the right of column
-    5 (x 48-55, row 895).  Ink is exact RGB(0,0,0), as in the VB tool.
+    5 (x 48-55, row 895).  Ink is exact RGB(0,0,0), as in the old converter.
 
     The existing .BIN files are zero-padded to a multiple of 4096 bytes
     (the files were copied that way); the converter writes only the data
@@ -114,7 +114,7 @@ def convert(path: str, columns: int = 6) -> bytes:
     for l in range(columns):
         for k in range(GLYPHS_PER_COL):
             base = k * GLYPH_H + l * COL_BYTES
-            # Same order as frmFontyMain.frm: the 8 px to the right of the
+            # Same order as the old converter: the 8 px to the right of the
             # column first, at j ...
             for j in range(GLYPH_H):
                 out[base + j] = row_byte(l * 8 + 8, j + k * GLYPH_H)

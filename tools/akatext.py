@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 ROM_SIZE = 0x180000          # 12 Mbit HiROM, headerless
 HIROM_BASE = 0xC00000        # CPU address = file offset + $C00000
 
-# (name, start, end inclusive) - from DeScripter (tools/frmScript.frm)
+# (name, start, end inclusive)
 SCRIPT_BLOCKS = [
     ("script1", 0x03E27A, 0x03FFC9),
     ("script2", 0x040000, 0x04FFBE),
@@ -28,7 +28,7 @@ SCRIPT_BLOCKS = [
 ]
 
 # Where 3-byte text pointers may live (event scripts / program code).
-# DeScripter searched $4D39-$32000; KEWL.CSV also has pointers up to $3E005.
+# The 2006 dumper searched $4D39-$32000; KEWL.CSV also has pointers up to $3E005.
 POINTER_SEARCH_RANGE = (0x000000, 0x03E27A)
 
 
