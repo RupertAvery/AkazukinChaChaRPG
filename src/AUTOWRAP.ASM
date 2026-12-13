@@ -1,105 +1,116 @@
 ; *************************************************
-; *  Auto line-wrap code for Akazukin Chacha RPG  *
-; *  �2006 David Santos                           *
+; *  Auto line-wrap – Akazukin Chacha RPG         *
+; *  (c)2006 David Santos  –  ca65 port           *
 ; *************************************************
 
-		.Patch (WRAP_CODE)	
+        Patch WRAP_CODE
 
-		.DETECT ON
-		.INDEX 16
-		.MEM 8
+        PHP
+        REP #$30
+        .a16
+        .i16
 
-		PHP
-		REP #$30
-		PHA				; Save the current command (usually a space)
-		LDA $00		
-		PHA
-		LDA $02
-		PHA				; Save the current pointer
-		STZ CTR_COL			; Zero out my column counter
-		LDA $0934			; get blurb type
-		TAX				; index into blurb width table
-		LDA $C00000 + TBLBlurbWidth,x	; Get the blurb column width
-		AND #$00FF			
-		STA BLURB_W			; save it
-		INC $00				; move to next script code
-NextChar:
-		LDA [$00]
-		AND #$00FF
-		INC $00	
-		CMP #$0080 			; Check if it's normal text 
-		BLT isEndofLine			; 
-		CMP #$00BE			; If it's a space
-		BEQ CheckWrap			; then we should check how many additional columns we counted
-		INC CTR_COL			; Keep counting columns
-		BRA NextChar			; and go back for more
+        PHA                     ; save current command (usually space)
+        LDA $00
+        PHA
+        LDA $02
+        PHA                     ; save script pointer
 
-isEndofLine	INC CTR_COL			; End of the line, INC one more time before we check for a wrap
+        STZ CTR_COL
 
-CheckWrap:
-		LDA CTR_COL
-		ADC $0946
-		CMP BLURB_W
-		BCC DoNotWrap
+        LDA $0934               ; blurb type
+        TAX
+        LDA f:TBLBlurbWidth,X
+        AND #$00FF
+        STA BLURB_W
 
-	.if VFW_ENABLED = 1
-		JSR FILL_LINE
-	.else
-		JSR $44F3
-	.endif
+        INC $00                 ; advance past current byte
 
-		; Check if we should move text to a new blurb ?
+@NextChar:
+        LDA [$00]
+        AND #$00FF
+        INC $00
+        CMP #$0080
+        BCC @EndOfLine          ; < $80 → end of printable run
+        CMP #$00BE
+        BEQ @CheckWrap          ; space → check wrap
+        INC CTR_COL
+        BRA @NextChar
 
-		PLA
-		STA $02
-		PLA
-		STA $00
-		PLA
-		PLP
-		SEC
-		RTS
+@EndOfLine:
+        INC CTR_COL
 
-DoNotWrap:
-		PLA
-		STA $02
-		PLA
-		STA $00
-		PLA
-		PLP
-		CLC
-		RTS
+@CheckWrap:
+        LDA CTR_COL
+        ADC $0946
+        CMP BLURB_W
+        BCC @DoNotWrap
 
-		;		  !   !   !       ?
-TBLBlurbWidth	.db $10,$0A,$08,$08,$08,$10,$10,$10
-;TBLBlurbHeight	.db $03,$03,$02,$02,$01,$03,$04,$03
+.if VFW_ENABLED = 1
+        JSR FILL_LINE
+.else
+        JSR $44F3
+.endif
 
+        PLA
+        STA $02
+        PLA
+        STA $00
+        PLA
+        PLP
+        SEC
+        RTS
+
+@DoNotWrap:
+        PLA
+        STA $02
+        PLA
+        STA $00
+        PLA
+        PLP
+        CLC
+        RTS
+
+; ---------------------------------------------------------------------------
+; Blurb width table
+; ---------------------------------------------------------------------------
+TBLBlurbWidth:
+        .byte $10, $0A, $08, $08, $08, $10, $10, $10
+
+; ---------------------------------------------------------------------------
+; FILL_LINE
+; ---------------------------------------------------------------------------
 FILL_LINE:
-		.MEM 16
-		;PHP
-		LDA $0946  
-		CMP #$0010 
-		BCS +
-		LDA #$003E 
-		STA $0942  
-		JSR $4439  
-		BRA FILL_LINE
-		
-+		STZ $0946  
-		STZ MID_CHAR
-		STZ MID_COL
-		INC $0948  
-		LDA $0938  
-		CLC
-		ADC #$0080
-		STA $0938
-		;PLP
-		RTS 
+        .a16
 
+@Loop:
+        LDA $0946
+        CMP #$0010
+        BCS @Done
+
+        LDA #$003E
+        STA $0942
+        JSR $4439
+        BRA @Loop
+
+@Done:
+        STZ $0946
+        STZ MID_CHAR
+        STZ MID_COL
+        INC $0948
+        LDA $0938
+        CLC
+        ADC #$0080
+        STA $0938
+        RTS
+
+; ---------------------------------------------------------------------------
+; PRE_CLR
+; ---------------------------------------------------------------------------
 PRE_CLR:
-		.MEM 16
-		
-		STZ MID_CHAR
-		STZ MID_COL
-		RTS 
+        .a16
+        STZ MID_CHAR
+        STZ MID_COL
+        RTS
 
-		.Eop (0)
+        Eop 0

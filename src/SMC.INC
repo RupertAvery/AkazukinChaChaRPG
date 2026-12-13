@@ -1,38 +1,41 @@
-SMC_HDR_SZ		EQU	$200
-SMC_ID1			EQU	$AA
-SMC_ID2			EQU	$BB
+; SMC header constants – ca65 port
+; (direct translation from x816; EQU → assignment)
 
-; --- File Type.
-SMC_FTYPE_GFILE_SNS	EQU	4
-SMC_FTYPE_SFILE_SNS	EQU	5
-SMC_FTYPE_GFILE_PCE	EQU	2
-SMC_FTYPE_SFILE_PCE	EQU	3
-SMC_FTYPE_GFILE_SMD	EQU	6
-SMC_FTYPE_SFILE_SMD	EQU	7
+SMC_HDR_SZ          = $200
+SMC_ID1             = $AA
+SMC_ID2             = $BB
 
-; --- Game Mode.
-SMC_EMU_GMODE_0		EQU	1<<7
-SMC_EMU_GMODE_2		EQU	1<<1
-SMC_EMU_GMODE_3 	EQU	0
+; --- File Type ---
+SMC_FTYPE_GFILE_SNS = 4
+SMC_FTYPE_SFILE_SNS = 5
+SMC_FTYPE_GFILE_PCE = 2
+SMC_FTYPE_SFILE_PCE = 3
+SMC_FTYPE_GFILE_SMD = 6
+SMC_FTYPE_SFILE_SMD = 7
 
-; -- Multi File Indicator.
-SMC_EMU_MULTI_Y 	EQU	1<<6
-SMC_EMU_MULTI_N 	EQU	0
+; --- Game Mode ---
+SMC_EMU_GMODE_0     = (1 << 7)
+SMC_EMU_GMODE_2     = (1 << 1)
+SMC_EMU_GMODE_3     = 0
 
-; Save RAM Mapping.
-SMC_EMU_SMODE1		EQU	0
-SMC_EMU_SMODE2		EQU	1<<5
+; --- Multi-File Indicator ---
+SMC_EMU_MULTI_Y     = (1 << 6)
+SMC_EMU_MULTI_N     = 0
 
-; DRAM (Game Emulation) Mapping.
-SMC_EMU_DMODE20		EQU	0
-SMC_EMU_DMODE21		EQU	1<<4
+; --- Save RAM Mapping ---
+SMC_EMU_SMODE1      = 0
+SMC_EMU_SMODE2      = (1 << 5)
 
-; Save RAM size.
-SMC_EMU_SRAMOFF		EQU	0
-SMC_EMU_SRAM16K		EQU	1<<2
-SMC_EMU_SRAM64K		EQU	2<<2
-SMC_EMU_SRAM256K	EQU	3<<2
+; --- DRAM (Game Emulation) Mapping ---
+SMC_EMU_DMODE20     = 0
+SMC_EMU_DMODE21     = (1 << 4)
 
-; DSP Area Mapping.
-SMC_EMU_EXT_ON		EQU	1
-SMC_EMU_EXT_OFF		EQU	0
+; --- Save RAM Size ---
+SMC_EMU_SRAMOFF     = 0
+SMC_EMU_SRAM16K     = (1 << 2)
+SMC_EMU_SRAM64K     = (2 << 2)
+SMC_EMU_SRAM256K    = (3 << 2)
+
+; --- DSP Area Mapping ---
+SMC_EMU_EXT_ON      = 1
+SMC_EMU_EXT_OFF     = 0

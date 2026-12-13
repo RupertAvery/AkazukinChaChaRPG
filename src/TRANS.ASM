@@ -1,229 +1,312 @@
-		.INCSRC "IPS_HI.INC"		; Patching Macros for HiROM.
-		IPS_SMCHDR = IPS_SMCHDR_NO	; Either 'IPS_SMCHDR_YES' or 'IPS_SMCHDR_NO'.
-		IPS_OBJ	   = IPS_OBJ_NO		; Either 'IPS_OBJ_YES' or 'IPS_OBJ_NO'.
-		.IPSOpen (0)		; Open IPS Output File.
+; ============================================================================
+; TRANS.ASM – Main patch driver for Akazukin Chacha RPG translation
+; (c)2006 David Santos  –  ca65 port
+;
+; Build:
+;   ca65 --cpu 65816 -I src -o obj/trans.o src/trans.asm
+;   ld65 -C trans.cfg -o patch.ips obj/trans.o [obj/dict.o ...]
+;   (or assemble everything into one translation unit via .include)
+; ============================================================================
 
-		VFW_ENABLED = 1
+        .p816                   ; tell ca65 we are targeting 65816
 
-		DICT_TBL  = $5C600 
+        .include "IPS_HI.INC"
 
-		DICT_CODE = $BC10
-		WRAP_CODE = $BE00
-		VFW_CODE  = $C000
-		FontWidth = $C100
+; ---------------------------------------------------------------------------
+; Build switches
+; ---------------------------------------------------------------------------
+IPS_SMCHDR  = IPS_SMCHDR_NO
+IPS_OBJ     = IPS_OBJ_NO
+; IPS_SMC_OFFSET: $200 if SMC header present, $000 otherwise
+.if IPS_SMCHDR = IPS_SMCHDR_YES
+    IPS_SMC_OFFSET = $200
+.else
+    IPS_SMC_OFFSET = $000
+.endif
+VFW_ENABLED = 1
 
-		WELCOME_MSG_PTR = $3E27C	
-		; START_MSG_PTR = $3E296
-		MID_COL   = $0A00
-		MID_CHAR  = $0A02
-		CTR_COL	  = $0A04		
-		BLURB_W   = $0A06		
+; ---------------------------------------------------------------------------
+; Addresses
+; ---------------------------------------------------------------------------
+DICT_TBL        = $5C600
+DICT_CODE       = $BC10
+WRAP_CODE       = $BE00
+VFW_CODE        = $C000
+FontWidth       = $C100
 
-		.asctable
-"A".."Z"	=	$80
-"a".."z"	=	$80 + 26
-"0".."9"	=	$80 + 26 + 26 
-32		=	$BE
-33		=	$C5	; !
-63		=	$C6	; ?
-44		=	$C2	; ,
-46		=	$C1	; .	
-		.end
-	
-		; ************************************ 
-		; * Patch for script processing code *
-		; ************************************ 
+WELCOME_MSG_PTR = $3E27C
 
-	.if VFW_ENABLED = 1
-		.Patch ($3FC7)	
-		.DETECT ON
-		.INDEX 8
-		.MEM 16
+; RAM variables
+MID_COL         = $0A00
+MID_CHAR        = $0A02
+CTR_COL         = $0A04
+BLURB_W         = $0A06
 
-		JSR PRE_CLR		
+; ---------------------------------------------------------------------------
+; Character map  (source byte → tile index)
+; ---------------------------------------------------------------------------
+        ; Uppercase A–Z → $80..$99
+        .repeat 26, i
+            .charmap 'A' + i, $80 + i
+        .endrep
 
-		STZ $0944  [$7E:0944]	
+        ; Lowercase a–z → $9A..$B3
+        .repeat 26, i
+            .charmap 'a' + i, $80 + 26 + i
+        .endrep
 
-		.Eop (0)
-	.endif
-	
-		.Patch ($3FD9)	
-		.DETECT ON
-		.INDEX 16
-		.MEM 16
+        ; Digits 0–9 → $B4..$BD
+        .repeat 10, i
+            .charmap '0' + i, $80 + 52 + i
+        .endrep
 
-		; Command set
-		CMP #$0031		
-		BGE +   
-		JMP $4019  
+        .charmap $20, $BE       ; space
+        .charmap $21, $C5       ; !
+        .charmap $3F, $C6       ; ?
+        .charmap $2C, $C2       ; ,
+        .charmap $2E, $C1       ; .
 
-+		CMP #$00BE		
-		BNE +
-		JSR WRAP_CODE
-		BCS $3FFC
-		
-		; Dictionary set
-+		CMP #$0080		
-		BGE +
-		JMP DICT_CODE  
+; ---------------------------------------------------------------------------
+; IPS header
+; ---------------------------------------------------------------------------
+       IPSOpen 0
 
-		; Normal text?
-+		CLC
-		SBC #$007F
-		JMP $40EC  
+; ============================================================================
+; Patch $3FC7 – PRE_CLR + font offset reset  (VFW only)
+; ============================================================================
+.if VFW_ENABLED = 1
 
-		.Eop (0)
+        Patch $3FC7
 
-		; ******************************* 
-		; * Patch for text display code *
-		; ******************************* 
+        .i8
+        .a16
 
-	.if VFW_ENABLED = 1
+        JSR PRE_CLR
+        STZ $0944               ; reset font-set offset [$7E:0944]
 
-		.Patch ($42AD)		; patch to new clear line code during [break]	
-		JSR FILL_LINE
-		.Eop (0)
+        Eop 0
 
-		.Patch ($451F)		; patch to new clear line code during [end]
-		JSR FILL_LINE
-		.Eop (0)
-		
-	.endif
+.endif
 
-		.Patch ($4392)
-		.MEM 16	
-		LDA #$0080		; new offset for BOLD fonts
-		.Eop (0)
+; ============================================================================
+; Patch $3FD9 – Script dispatcher
+; ============================================================================
+        Patch $3FD9
 
-		.Patch ($439B)
-		.MEM 16	
-		LDA #$0100		; new offset for SMALL fonts
-		.Eop (0)
+        .i16
+        .a16
 
-		.Patch ($4451)	
-		NOP			; shorten the offset to RAM where the text will be blitted
-		.Eop (0)
+        CMP #$0031
+        BCS @NotControl
+        JMP $4019
 
-		.Patch ($4461)		; draws text into RAM before being DMA'd to video RAM
-		.DETECT ON
-		.INDEX 16
-		.MEM 16
+@NotControl:
+        CMP #$00BE
+        BNE @NotSpace
+        JSR WRAP_CODE
+        BCS @WrapTaken          ; carry set = wrap occurred
 
-		PHP			
-		REP #$30			
-		LDA #$0008		
-		STA $12  		
+@NotSpace:
+        CMP #$0080
+        BCS @NormalChar
+        JMP DICT_CODE
 
-NextRow	:	
+@NormalChar:
+        CLC
+        SBC #$007F
+        JMP $40EC
 
-		LDA MID_COL    		; check subcolumn
-		BNE +
-		LDA #$FFFF	
-		STA [$06],y		 
-		STA [$0C],y		 
+@WrapTaken:
+        JMP $3FFC
 
-+		
-		SEP #$20		; 8-bit M
-		PHY
+        Eop 0
 
-		LDA $094A	
-		BNE +
-		INY
-					; write two rows simultaneously to provide better speed
-	.if VFW_ENABLED = 1
-		.echo "VFW code ENABLED"
-+		JSR VFW_CODE
+; ============================================================================
+; Patch $42AD / $451F – FILL_LINE calls  (VFW only)
+; ============================================================================
+.if VFW_ENABLED = 1
 
-	.else
-		.echo "VFW code DISABLED"
-			
-+		LDA $D50000,x 		; get top rows of character
-		STA [$06],y		; copy to RAM
-              
-		LDA $12                  
-		CMP #$03                ; Skip the bottom 4 rows since theses overlap the next character in ROM
-		BCC +
+        Patch $42AD
+        JSR FILL_LINE
+        Eop 0
 
-		LDA $D50008,X           ; get bottom rows of character
-		STA [$0C],Y           
+        Patch $451F
+        JSR FILL_LINE
+        Eop 0
 
-	.endif
-		
+.endif
 
-+		PLY                      
-		REP #$20                 
-		INX                      ; move to next char row
-		INY                      ; 
-		INY                      ; skip a memory location as every other byte is the second bitplane
-		DEC $12                  
-		BNE NextRow       
+; ============================================================================
+; Patch $4392 / $439B – Font style offsets
+; ============================================================================
+        Patch $4392
+        .a16
+        LDA #$0080              ; BOLD font offset
+        Eop 0
 
-	.if VFW_ENABLED = 1
-		; buggy, causes crashes
-		JSR TEST_COL
-	.endif
+        Patch $439B
+        .a16
+        LDA #$0100              ; SMALL font offset
+        Eop 0
 
-		PLP                      
-		RTS                      
+; ============================================================================
+; Patch $4451 – Shorten blit-buffer offset
+; ============================================================================
+        Patch $4451
+        NOP
+        Eop 0
 
-		.Eop (0)
+; ============================================================================
+; Patch $4461 – Main character blit loop
+; ============================================================================
+        Patch $4461
 
-		.Patch ($44B0)
-		.MEM 8
-		LDA #$0E		; multiplier = $0E = 14 (new byte size of a character)
-		.Eop (0)
+        .i16
+        .a16
 
-		.Patch ($44CB)	
-		.MEM 8
-		LDA #$0E		; multiplier = $0E = 14 (new byte size of a character)
-		.Eop (0)
+        PHP
+        REP #$30
 
-		.Patch ($44F6)	
-		.MEM 16
-		CMP #$0010		; Change the number of columns to fill up when during a [BREAK] from 8 to 16
-		.Eop (0)
+        LDA #$0008
+        STA $12                 ; row counter = 8
 
-		.Patch ($44FB)	
-		.MEM 16
-		LDA #$003E		; The character to use when filling up the columns
-		.Eop (0)
+@NextRow:
+        LDA MID_COL
+        BNE @SkipClear
+        LDA #$FFFF
+        STA [$06],Y
+        STA [$0C],Y
 
-		.incsrc "dict.asm"
-		.incsrc "autowrap.asm"
-	.if VFW_ENABLED = 1
-		.incsrc "vfw.asm"
-	.endif
+@SkipClear:
+        SEP #$20
+        .a8
+        PHY
 
-		.Patch ($158000)	
-	.if VFW_ENABLED = 1
-		.incbin "rsrc\fontvfw.bin"
-	.else
-		.incbin "rsrc\font8x14.bin"
-	.endif
-		.Eop (0)
+        LDA $094A
+        BNE @DoVFW
+        INY
 
-		.Patch ($B397)
-		.INDEX 8
-		.MEM 16
-		LDA #!WELCOME_MSG_PTR              
-		LDX #^WELCOME_MSG_PTR + $C0                
-		.Eop (0)
+.if VFW_ENABLED = 1
+        .out "VFW code ENABLED"
+@DoVFW:
+        JSR VFW_CODE
 
-		.Patch ($B529)
-		.MEM 16
-		LDA #!START_MSG_PTR
-		STA $090A 
-		LDA #^START_MSG_PTR + $C0
-		.Eop (0)
-		
-		.Patch (WELCOME_MSG_PTR)
-		.asc	"Which one do you wanna play?", 0 
+.else
+        .out "VFW code DISABLED"
+@DoVFW:
+        LDA $D50000,X
+        STA [$06],Y
 
-START_MSG_PTR	.asc	$20, "Press ",$14, "START",$13," to play",$C5,0
-SAVE_MSG	.asc 	"Wanna Save? Save Don't Save",0
+        LDA $12
+        CMP #$03
+        BCC @SkipBottom
 
-		.Eop (0)
+        LDA $D50008,X
+        STA [$0C],Y
 
-;AA6E Chapter pointers!
+@SkipBottom:
+.endif
 
-		.IPSClose (0)	; Close IPS Output File.
+        PLY
+        REP #$20
+        .a16
+        INX
+        INY
+        INY
+        DEC $12
+        BNE @NextRow
+
+.if VFW_ENABLED = 1
+        JSR TEST_COL            ; NOTE: original flagged as "buggy, causes crashes"
+.endif
+
+        PLP
+        RTS
+
+        Eop 0
+
+; ============================================================================
+; Patch $44B0 / $44CB – Character byte-size multiplier (14 bytes/char)
+; ============================================================================
+        Patch $44B0
+        .a8
+        LDA #$0E
+        Eop 0
+
+        Patch $44CB
+        .a8
+        LDA #$0E
+        Eop 0
+
+; ============================================================================
+; Patch $44F6 / $44FB – [BREAK] fill: column count and fill character
+; ============================================================================
+        Patch $44F6
+        .a16
+        CMP #$0010
+        Eop 0
+
+        Patch $44FB
+        .a16
+        LDA #$003E
+        Eop 0
+
+; ============================================================================
+; Sub-modules
+; ============================================================================
+        .include "dict.asm"
+        .include "autowrap.asm"
+.if VFW_ENABLED = 1
+        .include "vfw.asm"
+.endif
+
+; ============================================================================
+; Patch $158000 – Font data
+; ============================================================================
+        Patch $158000
+.if VFW_ENABLED = 1
+        .incbin "rsrc/fontvfw.bin"
+.else
+        .incbin "rsrc/font8x14.bin"
+.endif
+        Eop 0
+
+; ============================================================================
+; Patch $B397 – Welcome message pointer
+; ============================================================================
+        Patch $B397
+        .i8
+        .a16
+        LDA #.loword(WELCOME_MSG_PTR)
+        LDX #.bankbyte(WELCOME_MSG_PTR) | $C0
+        Eop 0
+
+; ============================================================================
+; Patch $B529 – Start message pointer
+; ============================================================================
+        Patch $B529
+        .a16
+        LDA #.loword(START_MSG_PTR)
+        STA $090A
+        LDA #.bankbyte(START_MSG_PTR) | $C0
+        Eop 0
+
+; ============================================================================
+; Patch WELCOME_MSG_PTR – String data
+; ============================================================================
+        Patch WELCOME_MSG_PTR
+
+        .byte "Which one do you wanna play?", 0
+
+START_MSG_PTR:
+        .byte $20, "Press ", $14, "START", $13, " to play", $C5, 0
+
+SAVE_MSG:
+        .byte "Wanna Save? Save Don't Save", 0
+
+        Eop 0
+
+; ---------------------------------------------------------------------------
+; IPS footer
+; ---------------------------------------------------------------------------
+        IPSClose 0
