@@ -1,0 +1,36 @@
+// Field maps (README 3.5 / 3.6).  Names come from the save states in saves/;
+// "(?)" marks a guess.  Edit freely: the explorer only uses them as labels.
+{
+  "mapTable": "0x070000",
+  "mapCount": 60,
+  "tilesetTable": "0x004D11",
+  "areaTable": "0x004CF1",
+  "loadRecords": 18,
+  "areaWidth": 256,
+  "areaHeight": 128,
+
+  "areas": [
+    { "id": 1, "name": "Villages and fields (?)" },
+    { "id": 2, "name": "Village by the pond (?)" },
+    { "id": 3, "name": "Snowfield and towers (?)" },
+    { "id": 4, "name": "House interiors" },
+    { "id": 5, "name": "Palaces" },
+    { "id": 6, "name": "Carnival tent and indoor rooms (?)" },
+    { "id": 7, "name": "Area 7" },
+    { "id": 8, "name": "Caves" }
+  ],
+
+  "maps": [
+    { "id": 1, "name": "Seravi's house (opening)", "notes": "saves/map01-house-*.state" },
+    { "id": 3, "name": "Village square, Carnival tent", "notes": "saves/map03-*.state, carnival-accessible.state" },
+    { "id": 4, "name": "Inside the Carnival tent", "notes": "curtain corridor and crate room; saves/map04-*.state, inside-tent.state" },
+    { "id": 5, "name": "Palace hall and throne room", "notes": "saves/map05-*.state, bottom-tower-chars.state" },
+    { "id": 6, "name": "Village houses by the pond", "notes": "saves/map06-village-houses.state" },
+    { "id": 8, "name": "Fairy's crystal cave", "notes": "quiz with クイーズ; saves/map08-*.state" },
+    { "id": 13, "name": "Snowfield", "notes": "saves/snow-area.state" },
+    { "id": 30, "name": "Cave with a ladder", "notes": "saves/map30-cave-ladder.state" },
+    { "id": 34, "name": "Totem pillar climb", "notes": "saves/climb-tower.state" },
+    { "id": 35, "name": "Palace top floor, throne", "notes": "saves/palace-top.state, map35-throne-room-balloon.state" },
+    { "id": 47, "name": "Room by a ladder", "notes": "saves/map47-field-party.state" }
+  ]
+}

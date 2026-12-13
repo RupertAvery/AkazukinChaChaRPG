@@ -1,0 +1,27 @@
+<UserControl x:Class="AkazukinChaChaExplorer.Views.SheetPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel Margin="8">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock x:Name="TitleText" Style="{StaticResource PageTitle}" />
+            <TextBlock x:Name="InfoText" Foreground="#555" TextWrapping="Wrap" />
+            <TextBlock x:Name="NotesText" TextWrapping="Wrap" Margin="0,2,0,6" />
+            <WrapPanel Margin="0,0,0,6">
+                <TextBlock Text="Palette set" VerticalAlignment="Center" Margin="0,0,4,0" />
+                <ComboBox x:Name="PaletteSetBox" Width="60" SelectionChanged="Option_Changed" />
+                <TextBlock Text="Sub-palette" VerticalAlignment="Center" Margin="12,0,4,0" />
+                <ComboBox x:Name="PaletteBox" Width="60" SelectionChanged="Option_Changed" />
+                <CheckBox x:Name="GrayBox" Content="Grayscale" VerticalAlignment="Center" Margin="12,0,0,0" Click="Option_Changed" />
+                <TextBlock Text="Tiles per row" VerticalAlignment="Center" Margin="12,0,4,0" />
+                <ComboBox x:Name="ColumnsBox" Width="60" SelectionChanged="Option_Changed" />
+                <TextBlock Text="Zoom" VerticalAlignment="Center" Margin="12,0,4,0" />
+                <ComboBox x:Name="ZoomBox" Width="60" SelectionChanged="Zoom_Changed" />
+                <TextBlock x:Name="HoverText" VerticalAlignment="Center" Margin="16,0,0,0" FontFamily="Consolas" />
+            </WrapPanel>
+        </StackPanel>
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="#202020">
+            <Image x:Name="SheetImage" Stretch="Fill" HorizontalAlignment="Left" VerticalAlignment="Top"
+                   RenderOptions.BitmapScalingMode="NearestNeighbor" MouseMove="Image_MouseMove" />
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

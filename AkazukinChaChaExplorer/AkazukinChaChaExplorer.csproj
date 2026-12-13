@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>AkazukinChaChaExplorer</RootNamespace>
+    <AssemblyName>AkazukinChaChaExplorer</AssemblyName>
+    <Title>Akazukin Chacha Explorer</Title>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Update="Config\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

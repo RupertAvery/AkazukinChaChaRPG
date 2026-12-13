@@ -1,0 +1,46 @@
+<UserControl x:Class="AkazukinChaChaExplorer.Views.MapPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel Margin="8">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock x:Name="TitleText" Style="{StaticResource PageTitle}" />
+            <TextBlock x:Name="InfoText" Foreground="#555" TextWrapping="Wrap" />
+            <TextBlock x:Name="NotesText" TextWrapping="Wrap" Margin="0,2,0,6" />
+            <WrapPanel Margin="0,0,0,6">
+                <CheckBox x:Name="FullBox" Content="Whole area (256 x 128 metatiles)" VerticalAlignment="Center" Click="Full_Click" />
+                <TextBlock Text="Zoom" VerticalAlignment="Center" Margin="16,0,4,0" />
+                <ComboBox x:Name="ZoomBox" Width="70" SelectionChanged="Zoom_Changed" />
+            </WrapPanel>
+        </StackPanel>
+        <TabControl x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged">
+            <TabItem Header="Map">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="#202020">
+                    <Image x:Name="MapImage" Stretch="Fill" HorizontalAlignment="Left" VerticalAlignment="Top"
+                           RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="BG tiles (VRAM)">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="#202020">
+                    <Image x:Name="TilesImage" Stretch="Fill" HorizontalAlignment="Left" VerticalAlignment="Top"
+                           RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Metatiles">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="#202020">
+                    <Image x:Name="MetaImage" Stretch="Fill" HorizontalAlignment="Left" VerticalAlignment="Top"
+                           RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Loading list">
+                <DataGrid x:Name="LoadGrid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="#" Binding="{Binding Index}" />
+                        <DataGridTextColumn Header="Size" Binding="{Binding Size}" FontFamily="Consolas" />
+                        <DataGridTextColumn Header="ROM source" Binding="{Binding Source}" FontFamily="Consolas" />
+                        <DataGridTextColumn Header="VRAM (byte)" Binding="{Binding Dest}" FontFamily="Consolas" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

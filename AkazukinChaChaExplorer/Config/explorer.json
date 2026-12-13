@@ -1,0 +1,284 @@
+// Akazukin Chacha Explorer - main configuration.
+// Offsets may be written as numbers, "0x1234", "$1234" or "&H1234".
+// Relative file paths are looked up next to this file, then in each parent folder
+// (so "tables/..." finds the repository's tables folder when run from bin/).
+{
+  "rom": {
+    "size": "0x180000",
+    "cpuBase": "0xC00000",
+    "titleOffset": "0xFFC0",
+    "title": "SFC CHA CHA",
+    "paletteBase": "0x150000",
+    "paletteSetCount": 64,
+    "defaultFiles": [ "Akazukin Chacha (Japan).sfc", "Akazukin Cha Cha (J).smc" ]
+  },
+
+  "graphicsFile": "graphics.json",
+  "mapsFile": "maps.json",
+
+  "table": {
+    "file": "tables/AKAZUKIN CHA CHA (J) (Unicode).tbl",
+    // Known mistakes in the table (README 5.1)
+    "fixes": { "50": "ぢ", "FEB2": "問" }
+  },
+
+  "script": {
+    // insertStart/insertEnd: where translated strings of the block may be placed.
+    // Defaults to start/end.  The patch puts English title strings at $3E27C.
+    "blocks": [
+      { "name": "script1", "title": "Script 1 - title screen, save bird, misc", "start": "0x03E27A", "end": "0x03FFC9" },
+      { "name": "script2", "title": "Script 2", "start": "0x040000", "end": "0x04FFBE" },
+      { "name": "script3", "title": "Script 3", "start": "0x050000", "end": "0x05FD04" },
+      { "name": "script4", "title": "Script 4 - opening village", "start": "0x060000", "end": "0x063FB5" }
+    ],
+    "pointerSearchStart": "0x000000",
+    "pointerSearchEnd": "0x03E27A",
+    // Pointers that code builds from two immediate operands (not found by search)
+    "splitPointers": [
+      { "low": "0x00B398", "bank": "0x00B39B", "note": "title screen 'which one' msg: LDA #lo / LDX #bank at $C0:B397" },
+      { "low": "0x00B52A", "bank": "0x00B530", "note": "title screen 'press START' msg: LDA #lo ... LDA #bank at $C0:B529" }
+    ],
+    // args: none | raw2 | raw4 | flag | flagp | ptr | choice | speak | word
+    "controlCodes": [
+      { "code": "0x00", "tag": "END", "args": "none", "terminator": true },
+      { "code": "0x01", "tag": "BREAK", "args": "none" },
+      { "code": "0x03", "tag": "JUMP", "args": "ptr", "terminator": true },
+      { "code": "0x04", "tag": "TEST FLAG A", "args": "flagp" },
+      { "code": "0x05", "tag": "SET FLAG A", "args": "flag" },
+      { "code": "0x06", "tag": "CLEAR FLAG A", "args": "flag" },
+      { "code": "0x09", "tag": "PAUSE", "args": "none" },
+      { "code": "0x0A", "tag": "0A", "args": "raw2", "note": "text effect, no character (README 5.2)" },
+      { "code": "0x0B", "tag": "0B", "args": "none" },
+      { "code": "0x0C", "tag": "GIVE ITEM", "args": "word" },
+      { "code": "0x0D", "tag": "0D", "args": "none" },
+      { "code": "0x0E", "tag": "0E", "args": "raw2", "note": "start boss battle n" },
+      { "code": "0x0F", "tag": "0F", "args": "raw4", "note": "text effect on a character" },
+      { "code": "0x10", "tag": "10", "args": "none" },
+      { "code": "0x11", "tag": "11", "args": "none" },
+      { "code": "0x12", "tag": "12", "args": "none" },
+      { "code": "0x13", "tag": "NORMAL", "args": "none" },
+      { "code": "0x14", "tag": "BOLD", "args": "none" },
+      { "code": "0x15", "tag": "LAZY", "args": "none" },
+      { "code": "0x16", "tag": "16", "args": "none" },
+      { "code": "0x17", "tag": "SFX", "args": "word" },
+      { "code": "0x18", "tag": "CHOICE2", "args": "choice", "count": 2 },
+      { "code": "0x19", "tag": "CHOICE3", "args": "choice", "count": 3 },
+      { "code": "0x1A", "tag": "CHOICE4", "args": "choice", "count": 4 },
+      { "code": "0x1B", "tag": "CHOICE5", "args": "choice", "count": 5 },
+      { "code": "0x1C", "tag": "TEST FLAG B", "args": "flagp" },
+      { "code": "0x1D", "tag": "1D", "args": "raw4", "note": "jingle, then area music after n seconds" },
+      { "code": "0x1E", "tag": "1E", "args": "none" },
+      { "code": "0x1F", "tag": "1F", "args": "none" },
+      { "code": "0x20", "tag": "BLURB1", "args": "none" },
+      { "code": "0x21", "tag": "BLURB2", "args": "none" },
+      { "code": "0x22", "tag": "BLURB3", "args": "none" },
+      { "code": "0x23", "tag": "BLURB4", "args": "none" },
+      { "code": "0x24", "tag": "BLURB5", "args": "none" },
+      { "code": "0x25", "tag": "BLURB6", "args": "none" },
+      { "code": "0x26", "tag": "BLURB7", "args": "none" },
+      { "code": "0x27", "tag": "BLURB8", "args": "none" },
+      { "code": "0x28", "tag": "SPEAKER", "args": "speak" }
+    ],
+    "speakers": [
+      { "id": "0x0001", "tag": "CHACHA", "name": "Chacha" },
+      { "id": "0x0002", "tag": "SHIINE", "name": "Shiine" },
+      { "id": "0x0003", "tag": "RIYA", "name": "Riiya" },
+      { "id": "0x000A", "tag": "SERAVI", "name": "Seravi" },
+      { "id": "0x015F", "tag": "SAVEBIRD", "name": "Save bird" }
+    ],
+    // Tags a translation may add, drop or move freely (README 6.5).  Everything else
+    // must stay in the same order as in the original.
+    "formattingTags": [ "BREAK", "PAUSE", "BLURB1", "BLURB2", "BLURB3", "BLURB4", "BLURB5", "BLURB6", "BLURB7", "BLURB8",
+                        "NORMAL", "BOLD", "LAZY", "SMALL", "ITALIC", "HEART", "TEARDROP", "NOTE", "PAW", "PAWS", "TAB" ]
+  },
+
+  "japaneseFont": {
+    "offset": "0x158000",
+    "glyphCount": 1024,
+    "kanjiBase": "0x280",
+    "kanjiFirstCode": "0xFD80",
+    "boldOffset": "0x100",
+    "lazyOffset": "0x200"
+  },
+
+  // The translated font (README 4 / 5.3): 8x14, 14 bytes per glyph, read the way
+  // the patched game reads it.
+  "englishFont": {
+    "variableWidthFile": "src/rsrc/FONTVFW.BIN",
+    "fixedWidthFile": "src/rsrc/FONT8X14.BIN",
+    "glyphHeight": 14,
+    "fullWidth": 8,
+    "halfWidth": 4,
+    // FontWidth table ($C0:C100, src/VFW.ASM): glyphs drawn 4 px wide with VFW on
+    "halfWidthGlyphs": [ 8, 31, 34, 35, 37, 43, 45, 53, 62, 63, 64, 65, 66, 67, 68, 73, 86, 87, 90, 91, 92, 93 ],
+    "boldOffset": "0x80",
+    "smallOffset": "0x100",
+    "glyphByteBase": "0x80",
+    // Characters by glyph number (byte = glyphByteBase + glyph)
+    "glyphs": [
+      { "first": 0, "chars": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 " },
+      { "first": 64, "chars": ".,;:!" },
+      { "first": 70, "chars": "?" },
+      { "first": 72, "chars": "\"'~@#%^&*-=_+…()<>" },
+      { "first": 92, "chars": "{}" }
+    ],
+    "tagGlyphs": { "PAW": 124, "PAWS": 124, "TEARDROP": 125, "NOTE": 126, "HEART": 127 },
+    "aliases": { "’": "'", "‘": "'", "“": "\"", "”": "\"", "—": "-", "–": "-" },
+    // Dictionary entries $31-$3A (src/DICT.ASM).  [TAB] is $35.
+    "dictionary": [
+      { "code": "0x31", "text": "Chacha" },
+      { "code": "0x32", "text": "Shiine" },
+      { "code": "0x33", "text": "Riiya" },
+      { "code": "0x34", "text": "Seravi" },
+      { "code": "0x35", "text": "    ", "tag": "TAB" },
+      { "code": "0x36", "text": "Great Mother" },
+      { "code": "0x37", "text": "Poponta" },
+      { "code": "0x38", "text": "Nipopo" },
+      { "code": "0x39", "text": "Holy" },
+      { "code": "0x3A", "text": "Roly" }
+    ]
+  },
+
+  // Where the translated script goes.  Every text pointer (code, tables, JUMP / CHOICE / flag
+  // arguments) is a full 24-bit address, so strings can be moved anywhere; a string must
+  // not cross a bank boundary.  A strategy with "regions" moves every string (translated or
+  // not) into those regions in order; one without packs each block into its own range.
+  "layout": {
+    "default": "expand2mb",
+    "strategies": [
+      {
+        "id": "expand2mb",
+        "title": "Expand ROM to 2 MB",
+        "description": "The ROM grows from 1.5 MB to 2 MB (the header already declares 16 Mbit). Every string moves to $180000-$1FFFFF (CPU $D8:0000-$DF:FFFF) and the original script ranges become free.",
+        "romSize": "0x200000",
+        "regions": [
+          { "name": "expansion", "start": "0x180000", "end": "0x1FFFFF" }
+        ]
+      },
+      {
+        "id": "inPlace",
+        "title": "In place (1.5 MB)",
+        "description": "Each block is packed into its original range. Untranslated strings keep their original bytes and length.",
+        "romSize": "0x180000"
+      }
+    ]
+  },
+
+  // Speech balloons (README 5.4).  Templates were copied from the BG3 tilemaps of the
+  // save states.  Cells: BG3 tile number in hex, optional h / v flip; "T" = text area.
+  // BG3 tile number tileBase is the first tile of uiTiles in the ROM.
+  // stretchColumns / stretchRows: which template columns / rows to drop (in order)
+  // when the balloon is smaller than the template, or to repeat when it is bigger.
+  "dialog": {
+    "uiTiles": "0x0E0000",
+    "tileBase": "0x100",
+    "paletteSet": 4,
+    "textPalette": 2,
+    "inkColor": 1,
+    "paperColor": 3,
+    "lineHeight": 16,
+    "defaultBlurb": "0x20",
+    "blurbs": [
+      { "code": "0x20", "name": "BLURB1", "columns": 16, "lines": 3, "template": "round" },
+      { "code": "0x21", "name": "BLURB2", "columns": 10, "lines": 3, "template": "roundSmall" },
+      { "code": "0x22", "name": "BLURB3", "columns": 8, "lines": 2, "template": "roundSmall", "note": "shape not captured yet: BLURB2 art, shrunk" },
+      { "code": "0x23", "name": "BLURB4", "columns": 8, "lines": 2, "template": "spikySmall" },
+      { "code": "0x24", "name": "BLURB5", "columns": 8, "lines": 1, "template": "spikyLine" },
+      { "code": "0x25", "name": "BLURB6", "columns": 16, "lines": 3, "template": "spikyLarge" },
+      { "code": "0x26", "name": "BLURB7", "columns": 16, "lines": 4, "template": "round", "note": "shape not captured yet: BLURB1 art, stretched" },
+      { "code": "0x27", "name": "BLURB8", "columns": 16, "lines": 3, "template": "round", "note": "shape not captured yet: BLURB1 art" }
+    ],
+    "templates": {
+      "round": {
+        "source": "saves/chapter1-subtitle-balloon.state",
+        "palette": 0,
+        "stretchColumns": [ 9, 10, 11 ],
+        "stretchRows": [ 4, 5 ],
+        "rows": [
+          "100 100 102 103 104 105 106 107 108 108 108h 108h 107h 106h 105h 104h 103h 102h 100 100",
+          "100 109 10A 10B 101 101 101 101 101 101 101 101 101 101 101 101 10Bh 10Ah 109h 100",
+          "10C 10D T T T T T T T T T T T T T T T T 10Dh 10Ch",
+          "10E 101 T T T T T T T T T T T T T T T T 101 10Eh",
+          "10F 101 T T T T T T T T T T T T T T T T 101 10Fh",
+          "10Fv 101 T T T T T T T T T T T T T T T T 101 10Fhv",
+          "10Ev 101 T T T T T T T T T T T T T T T T 101 10Ehv",
+          "10Cv 10Dv T T T T T T T T T T T T T T T T 10Dhv 10Chv",
+          "100 109v 10Av 10Bv 101 101 101 101 101 101 101 101 101 101 101 101 10Bhv 10Ahv 109hv 100",
+          "100 100 102v 103v 104v 105v 106v 107v 110 108v 108hv 108v 107hv 106hv 105hv 104hv 103hv 102hv 100 100",
+          "100 100 100 100 100 100 100 100 111 100 100 100 100 100 100 100 100 100 100 100"
+        ]
+      },
+      "roundSmall": {
+        "source": "saves/map05-palace-welcome-balloon.state",
+        "palette": 0,
+        "stretchColumns": [ 6, 7 ],
+        "stretchRows": [ 4, 5 ],
+        "rows": [
+          "100 100 112 113 114 115 108 108 115h 114h 113h 112h 100 100",
+          "116 117 118 101 101 101 101 101 101 101 101 118h 117h 116h",
+          "119 101 T T T T T T T T T T 101 119h",
+          "11A 101 T T T T T T T T T T 101 11Ah",
+          "11B 101 T T T T T T T T T T 101 11Bh",
+          "11Bv 101 T T T T T T T T T T 101 11Bhv",
+          "11Av 101 T T T T T T T T T T 101 11Ahv",
+          "119v 101 T T T T T T T T T T 101 119hv",
+          "116v 117v 118v 101 101 101 101 101 101 101 101 118hv 117hv 116hv",
+          "100 100 112v 113v 114v 110 108v 108v 108v 114hv 113hv 112hv 100 100",
+          "100 100 100 100 100 111 100 100 100 100 100 100 100 100"
+        ]
+      },
+      "spikySmall": {
+        "source": "saves/map01-house-spiky-balloon.state",
+        "palette": 1,
+        "stretchColumns": [ 4, 5 ],
+        "stretchRows": [ 4, 5 ],
+        "rows": [
+          "100 125 126 127 128 129 129h 128h 127h 126h 125h 100",
+          "12A 12B 12C 12D 12E 12F 12Fh 12Eh 12Dh 12Ch 12Bh 12Ah",
+          "130 131 101 101 101 101 101 101 101 101 131h 130h",
+          "132 133 T T T T T T T T 133h 132h",
+          "132v 133v T T T T T T T T 133hv 132hv",
+          "132 133 T T T T T T T T 133h 132h",
+          "132v 133v T T T T T T T T 133hv 132hv",
+          "130v 131v 101 101 101 101 101 101 101 101 131hv 130hv",
+          "12Av 12Bv 12Cv 12Dv 12Ev 12Fv 12Fhv 101 143 12Chv 12Bhv 12Ahv",
+          "100 125v 126v 127v 128v 129v 129hv 144 145 126hv 125hv 100",
+          "100 100 100 100 100 100 100 146 147 100 100 100"
+        ]
+      },
+      "spikyLine": {
+        "source": "saves/map04-crate-room-balloon.state",
+        "palette": 1,
+        "stretchColumns": [ 4, 5 ],
+        "stretchRows": [ 2 ],
+        "rows": [
+          "100 100 134 135 136 136h 136 136h 135h 134h 100 100",
+          "137 138 139 13A 13B 13Bh 13B 13Bh 13Ah 139h 138h 137h",
+          "13C 13D T T T T T T T T 13Dh 13Ch",
+          "13Cv 13Dv T T T T T T T T 13Dhv 13Chv",
+          "137v 138v 139v 13E 13F 13Fh 13Eh 139hv 13Eh 139hv 138hv 137hv",
+          "100 100 134v 140 141 141h 140h 134hv 140h 134hv 100 100",
+          "100 100 100 100 142 142h 100 100 100 100 100 100"
+        ]
+      },
+      "spikyLarge": {
+        "source": "saves/battle-boss-balloon.state",
+        "palette": 1,
+        "stretchColumns": [ 4, 5, 6, 7, 8, 9, 10, 11 ],
+        "stretchRows": [ 5, 6, 3, 4 ],
+        "rows": [
+          "100 125 126 127 128 129 129h 128h 128 129 129h 128h 128 129 129h 128h 127h 126h 125h 100",
+          "12A 12B 12C 12D 12E 12F 12Fh 12Eh 12E 12F 12Fh 12Eh 12E 12F 12Fh 12Eh 12Dh 12Ch 12Bh 12Ah",
+          "130 131 T T T T T T T T T T T T T T T T 131h 130h",
+          "132 133 T T T T T T T T T T T T T T T T 133h 132h",
+          "132v 133v T T T T T T T T T T T T T T T T 133hv 132hv",
+          "132 133 T T T T T T T T T T T T T T T T 133h 132h",
+          "132v 133v T T T T T T T T T T T T T T T T 133hv 132hv",
+          "130v 131v T T T T T T T T T T T T T T T T 131hv 130hv",
+          "12Av 12Bv 12Cv 12Dv 12Ev 12Fv 12Fhv 12Ehv 12Ev 12Fv 12Fhv 12Ehv 12Ev 12Fv 12Fhv 12Ehv 12Dhv 12Chv 12Bhv 12Ahv",
+          "100 125v 126v 127v 128v 129v 129hv 128hv 128v 129v 129hv 128hv 128v 129v 129hv 128hv 127hv 126hv 125hv 100"
+        ]
+      }
+    }
+  }
+}

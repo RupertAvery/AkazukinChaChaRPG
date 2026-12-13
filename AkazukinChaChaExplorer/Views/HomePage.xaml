@@ -1,0 +1,69 @@
+<UserControl x:Class="AkazukinChaChaExplorer.Views.HomePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="16">
+            <TextBlock Text="Akazukin Chacha Explorer" Style="{StaticResource PageTitle}" />
+            <TextBlock x:Name="RomInfo" TextWrapping="Wrap" Margin="0,0,0,12" />
+
+            <StackPanel x:Name="LayoutPanel">
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,4">
+                    <TextBlock Text="Translation layout" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                    <Button Content="Recalculate" Margin="12,0,0,0" Padding="8,2" Click="Recalculate_Click" />
+                    <CheckBox x:Name="UseDictionary" Content="Dictionary compression ($31-$3A)" Margin="12,0,0,0"
+                              VerticalAlignment="Center" Click="UseDictionary_Click" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,4,0,4">
+                    <TextBlock Text="Strategy" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <ComboBox x:Name="StrategyBox" MinWidth="220" DisplayMemberPath="Title" SelectionChanged="Strategy_Changed" />
+                    <TextBlock x:Name="RomSizeText" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="Gray" />
+                </StackPanel>
+                <TextBlock x:Name="StrategyDescription" TextWrapping="Wrap" Foreground="Gray" Margin="0,0,0,6" MaxWidth="900" HorizontalAlignment="Left" />
+                <DataGrid x:Name="BlockGrid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                          CanUserAddRows="False" Margin="0,0,0,8" MaxWidth="1000" HorizontalAlignment="Left">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Block" Binding="{Binding Name}" />
+                        <DataGridTextColumn Header="Original range" Binding="{Binding Range}" />
+                        <DataGridTextColumn Header="New range" Binding="{Binding Placed}" />
+                        <DataGridTextColumn Header="Strings" Binding="{Binding Strings}" />
+                        <DataGridTextColumn Header="Translated" Binding="{Binding Translated}" />
+                        <DataGridTextColumn Header="Bytes" Binding="{Binding Used}" />
+                        <DataGridTextColumn Header="Original bytes" Binding="{Binding Capacity}" />
+                        <DataGridTextColumn Header="Free" Binding="{Binding Free}" />
+                        <DataGridTextColumn Header="Problems" Binding="{Binding Problems}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+                <StackPanel x:Name="RegionPanel">
+                    <TextBlock Text="Regions" FontWeight="SemiBold" Margin="0,4,0,4" />
+                    <DataGrid x:Name="RegionGrid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                              CanUserAddRows="False" Margin="0,0,0,8" MaxWidth="1000" HorizontalAlignment="Left">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Region" Binding="{Binding Name}" />
+                            <DataGridTextColumn Header="Range" Binding="{Binding Range}" />
+                            <DataGridTextColumn Header="CPU" Binding="{Binding Cpu}" />
+                            <DataGridTextColumn Header="Capacity" Binding="{Binding Capacity}" />
+                            <DataGridTextColumn Header="Used" Binding="{Binding Used}" />
+                            <DataGridTextColumn Header="Bank padding" Binding="{Binding Padding}" />
+                            <DataGridTextColumn Header="Free" Binding="{Binding Free}" />
+                            <DataGridTextColumn Header="Next free byte" Binding="{Binding Next}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock x:Name="FreedText" TextWrapping="Wrap" Foreground="Gray" Margin="0,0,0,8" MaxWidth="1000" HorizontalAlignment="Left" />
+                </StackPanel>
+                <TextBlock x:Name="PointerSummary" TextWrapping="Wrap" />
+                <ItemsControl x:Name="ProblemList" Margin="0,6,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" Style="{StaticResource Problem}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <Expander x:Name="WarningsExpander" Header="Decoder warnings" Margin="0,12,0,0">
+                <TextBox x:Name="Warnings" IsReadOnly="True" FontFamily="Consolas" MaxHeight="300"
+                         VerticalScrollBarVisibility="Auto" TextWrapping="NoWrap" />
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
