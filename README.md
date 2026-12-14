@@ -84,10 +84,24 @@ Snes9x states (format in §3.5), renamed from Snes9x's `.000`–`.009` after wha
 | `climb-tower.state` | 34 | Climbing a stacked totem/gargoyle pillar |
 | `palace-top.state` | 35 | Top-floor throne room, party in front of the throne |
 | `map35-throne-room-balloon.state` | 35 | Same room, rounded balloon (なんで オレ達を よんだんだ？ おばちゃん) |
+| `return-from-mirror.state` | 1 | Back from the mirror, rounded balloon (とにかく ぶじに もどって来られて よかったですね) |
+| `map09-field-path.state` | 9 | Field: dirt path, signpost, an armoured man in the party's way |
+| `map28-forest.state` | 28 | Field: party on a path through a forest |
+| `inside-frog-house.state` | 21 | Frog village: inside a house, signpost |
+| `save-bird-before-frog-boss.state` | 21 | Frog village: frog-face blocks, save bird, party by the river |
+| `frog-boss.state` | (21) | Battle against the frog boss |
+| `chacha-p-medallion-effect.state` | (21) | Same battle, screen darkened for Chacha's medallion; Riiya in wolf form |
+| `fairy-effect.state` | (21) | Same battle, Chacha transformed, small fairy sprites above the field |
+| `bow-attack-effect.state` | (21) | Same battle, bow attack: large orange summoned beast |
+| `bow-explosion-effect.state` | (21) | Same battle, bow attack exploding on the frog |
+| `enemy-cloud-attack.state` | (21) | Same battle, the frog's cloud attack reaching the party |
+| `enemy-cloud-bolt.state` | (21) | Same battle, lightning bolts from the clouds |
+| `enemy-cloud-explosion.state` | (21) | Same battle, explosions on the party |
+| `frog-boss-after.state` | 21 | Frog village after the boss, spiky balloon (鏡の かけら) |
 
 `Akazukin Chacha (Japan).srm` in the same folder is battery SRAM (the in-game save files), not a state; the tools ignore it.
 
-In battle `$0326` still holds the field map (3), but `$0322` is 8.
+In battle `$0326` still holds the field map. `$0322` (the area) changes in some battles but not others: it is 8 in the map 3 battle (1 on the field) and stays 6 in the frog battle on map 21.
 
 ---
 
@@ -409,14 +423,14 @@ Coverage (`python tools/palettes.py`):
 
 | Sheet | Known | Gap-filled | Assumed |
 |---|---|---|---|
-| `ui_2bpp` | 52% | 10% | 38% |
+| `ui_2bpp` | 52% | 9% | 39% |
 | `sprites_0c` | 100% | — | — |
 | `sprites_0d` | 33% | 15% | — |
-| `pics_0e` (title screen, stage) | 70% | 12% | — |
+| `pics_0e` (title screen, stage) | 69% | 15% | — |
 | `pics_0f` | 85% | 7% | — |
-| `bg_10` / `bg_11` | 84% / 83% | 7% / 10% | — |
-| `bg_12` (incl. battle) | 49% | 10% | — |
-| `sprites_13` / `sprites_14` | 17% / 15% | 22% / 5% | — |
+| `bg_10` / `bg_11` | 85% / 89% | 6% / 5% | — |
+| `bg_12` (incl. battle) | 50% | 11% | — |
+| `sprites_13` / `sprites_14` | 27% / 19% | 32% / 7% | — |
 
 Other enemies and bosses, objects (`$13`/`$14`), and the alternate party poses at `$0D4000`+
 need save states that show them. Each battle state colours one enemy and one background. Put more Snes9x states in `saves/` (any `*.state`, or Snes9x's own `*.000`–`*.009` names) and rerun. The sprite
@@ -526,9 +540,9 @@ In the table, "ptr24" means a 3-byte `$Cx` pointer and
 | `FF 00` | | `[END]`: end of the text |
 | `FF 01` | | `[BREAK]`: new line |
 | `FF 03` | ptr24 | `[JUMP]`: continue reading text at the pointer |
-| `FF 04` | flag16, ptr24 | `[TEST FLAG A]`: jump to the pointer if the flag is **set**; otherwise continue (§5.6) |
-| `FF 05` | flag16 | `[SET FLAG A]`: set the flag (§5.6) |
-| `FF 06` | flag16 | `[CLEAR FLAG A]`: clear the flag (§5.6) |
+| `FF 04` | flag16, ptr24 | `[TEST $byte,bit @label]`: jump to the pointer if the flag is **set**; otherwise continue (§5.6) |
+| `FF 05` | flag16 | `[SET $byte,bit]`: set the flag (§5.6) |
+| `FF 06` | flag16 | `[CLEAR $byte,bit]`: clear the flag (§5.6) |
 | `FF 09` | | `[PAUSE]`: wait for a button press, then start a new blurb |
 | `FF 0C` | item16 | **Give item** (handler `$C0:419E`). `$C0:4B9B` adds 1 to the item's count at `$7E:0514 + item`, stopping at 99, then plays sound effect `$0E`. Item `$15` (ハート, a heart) works differently: it raises the maximum hearts at `$0328` by 1, up to 20 (`$14`), and calls `$C0:4902`. Examples: `$0B` わいわいピザ, `$0C` わいわいわいわいピザ, `$0D` ホゲイン, `$11` マジカルドリンクル. The extractor writes it as `[GIVE ITEM 0B]`. |
 | `FF 17` | sfx16 | **Play sound effect** (handler `$C0:41FF` → `$C0:4A56` → `JSL $D6:0006`). Value 0 plays nothing. The extractor writes it as `[SFX 13]`. |
@@ -541,7 +555,7 @@ In the table, "ptr24" means a 3-byte `$Cx` pointer and
 | `FF 14` | | `[BOLD]` font |
 | `FF 15` | | `[ITALIC]`/`[SMALL]`: the "lazy" font |
 | `FF 18`–`FF 1B` | n × ptr24 | `[CHOICE2]`–`[CHOICE5]`: menu with n options; one pointer per option |
-| `FF 1C` | flag16, ptr24 | `[TEST FLAG B]`: like `FF 04`, but tests the B flags. Not used anywhere in the script (§5.6) |
+| `FF 1C` | flag16, ptr24 | `[TEST B $byte,bit @label]`: like `FF 04`, but tests the B flags. Not used anywhere in the script (§5.6) |
 | `FF 20`–`FF 27` | | `[BLURB1]`–`[BLURB8]`: speech-balloon style (§5.4) |
 | `FF 28` | word | Speaker portrait: `0001` `[CHACHA]`, `0002` `[SHIINE]`, `0003` `[RIYA]`, `000A` `[SERAVI]`, `015F` `[SAVEBIRD]` |
 
@@ -614,7 +628,7 @@ are dictionary entries and bytes `$80` and up are glyphs. The tables are
 | `00` | `[END]` |
 | `01` | `[BREAK]` |
 | `03` + ptr24 | `[JUMP]` |
-| `04` / `05` / `06` + args | `[TEST]`/`[SET]`/`[CLEAR FLAG A]`, as in the original |
+| `04` / `05` / `06` + args | `[TEST]`/`[SET]`/`[CLEAR]`/`[TEST B]`, as in the original |
 | `09` | `[PAUSE]` |
 | `13` / `14` / `15` | `[NORMAL]` / `[BOLD]` / `[SMALL]` |
 | `18`–`1B` + ptrs | `[CHOICE2]`–`[CHOICE5]` |
@@ -662,15 +676,15 @@ Codes `$31`–`$3A` expand to strings from `TBLDCT` (`DICT.ASM`). The expansion 
 | `39` | Holy (written "Holly" in the 2006 drafts) |
 | `3A` | Roly (written "Lolly" in the 2006 drafts) |
 
-### 5.6 Story flags (`SET`/`CLEAR`/`TEST FLAG`)
+### 5.6 Story flags (`SET`/`CLEAR`/`TEST`)
 
 These were checked by reading the game's code. The flags are one bit array in WRAM, **shared
 between dialogue and event scripts**.
 
 **Argument:** `flag16` is a little-endian word `W`, where `byte = W >> 3` and `bit = W & 7`. Bit 0
 is the least-significant bit: the mask table at `$C0:0942` is `01 02 04 08 10 20 40 80`, and the
-inverted masks follow at `$C0:094A`. The dump writes a flag as `&Hbyte,bit`. So
-`[SET FLAG A &H25,1]` is the bytes `FF 05 29 01` and sets bit 1 (mask `$02`) of `$7E:0559`.
+inverted masks follow at `$C0:094A`. The dump writes a flag as `$byte,bit`, the byte in hex and the bit 0–7. So
+`[SET $25,1]` is the bytes `FF 05 29 01` and sets bit 1 (mask `$02`) of `$7E:0559`.
 
 | Code | Handler | Routine | Effect |
 |---|---|---|---|
@@ -697,22 +711,22 @@ inverted masks follow at `$C0:094A`. The dump writes a flag as `&Hbyte,bit`. So
 
 **Example: chapter 1, "let's go to the carnival".** Chapter 1's flag-setup string (`$C3E37E`) sets
 five flags, one for each of five villagers. Each of those conversations ends with
-`[CLEAR FLAG A x][JUMP @C62099]`. The string at `$C62099` first tests `&H44,2` and all five flags;
+`[CLEAR x][JUMP @C62099]`. The string at `$C62099` first tests `$44,2` and all five flags;
 if any is still set, it jumps to the empty string `$C3E25E`, so nothing happens. Once all five are
 clear, Riiya says なあ もう カーニバル行こうよ, Shiine says the tent might be open now, and
-`&H44,2` is set so the scene plays only once. It also clears `&H2,0` and sets `&H0,5`, `&H1,2`,
-`&H33,2` and `&H34,3`, probably to open the carnival.
+`$44,2` is set so the scene plays only once. It also clears `$2,0` and sets `$0,5`, `$1,2`,
+`$33,2` and `$34,3`, probably to open the carnival.
 
 | Flag | Villager (string) |
 |---|---|
-| `&H20,4` | The man who says the tent is like こどもホイホイ (`$C61F73`, before his ウマの耳にねんえき joke) |
-| `&H20,5` | The man curious about the hole (`$C62230`) |
-| `&H20,6` | The man whose wife made the place green (`$C6203D`) |
-| `&H20,7` | The foreigner (ガイコクジン, THIS IS A PEN) (`$C61AAE`) |
-| `&H21,0` | ケロケロ the frog (`$C62161`) |
+| `$20,4` | The man who says the tent is like こどもホイホイ (`$C61F73`, before his ウマの耳にねんえき joke) |
+| `$20,5` | The man curious about the hole (`$C62230`) |
+| `$20,6` | The man whose wife made the place green (`$C6203D`) |
+| `$20,7` | The foreigner (ガイコクジン, THIS IS A PEN) (`$C61AAE`) |
+| `$21,0` | ケロケロ the frog (`$C62161`) |
 
-All five conversations count only while `&H1E,1` is clear. Once it is set, each villager says
-something else or skips the flag clear (`&H1E,1` presumably marks a later point in chapter 1).
+All five conversations count only while `$1E,1` is clear. Once it is set, each villager says
+something else or skips the flag clear (`$1E,1` presumably marks a later point in chapter 1).
 
 **For translators:** flag codes are game logic. Copy them unchanged, in the same order and at the
 same points relative to the text's branches. The flag-setup strings in block 1 (§7.3) consist of
@@ -874,7 +888,7 @@ are the locations an inserter has to rewrite when it moves strings.
 | `target_offset`, `target_cpu`, `target_block` | What it points to in the original ROM |
 | `target_label` | The target's label (`@C62099`), or `$C3E25E` for a fixed address outside the script. The inserter writes the label's new address here. |
 | `target_kind` | One of the following:<br>• `start`: start of a string<br>• `after_pause`: mid-string entry point right after a `[PAUSE]` (or one listed in `akatext.EXTRA_ENTRY_POINTS`)<br>• `mid`: anywhere else inside a string<br>• `empty`: a bare `FF 00` |
-| `type` | One of the following:<br>• `c3_record`: NPC/event record in bank `$C3`<br>• `event_0006`: event command "start dialogue"<br>• `event_0007`: event command `0007` (a word, then the text address)<br>• `c3_dialogue_table`: the map dialogue table at `$C3:DECB`<br>• `c1_table`: the pointer list at `$C1:0B79`<br>• `code_c0?`: a match in the code bank (the chapter tables)<br>• `other?`: unclassified; none are left<br>• `text_jump`, `text_choiceN`, `text_test_flag_a`/`_b`: pointers inside the script<br>• `code_split`: a pointer the code builds from two immediate operands |
+| `type` | One of the following:<br>• `c3_record`: NPC/event record in bank `$C3`<br>• `event_0006`: event command "start dialogue"<br>• `event_0007`: event command `0007` (a word, then the text address)<br>• `c3_dialogue_table`: the map dialogue table at `$C3:DECB`<br>• `c1_table`: the pointer list at `$C1:0B79`<br>• `code_c0?`: a match in the code bank (the chapter tables)<br>• `other?`: unclassified; none are left<br>• `text_jump`, `text_choiceN`, `text_test`/`text_test_b`: pointers inside the script<br>• `code_split`: a pointer the code builds from two immediate operands |
 | `context` | 4 bytes before the pointer, the pointer itself in brackets, and 2 bytes after |
 | `note` | For `code_split`: where the bank byte is |
 
@@ -892,7 +906,7 @@ inserter resolves:
 |---|---|
 | `@C62099` (string header) | The string whose address in the **original** ROM is `$C62099`. The name is an ID: it's the same in every translation, and doesn't say where the string will end up. |
 | `[LABEL @C4104E]` | A named place inside a string, which something jumps to or an event starts at |
-| `[JUMP @C62099]`, `[CHOICE2 @C60EAB @C60EAD]`, `[TEST FLAG A &H20,4 @C61F73]` | References to labels |
+| `[JUMP @C62099]`, `[CHOICE2 @C60EAB @C60EAD]`, `[TEST $20,4 @C61F73]` | References to labels |
 | `$C3E25E` | A fixed address outside the script blocks, written unchanged. It's the only one used: the empty "end conversation" string, in 56 places. |
 
 The labels come from the original ROM, so every translation (English, Tagalog, …) uses the same
@@ -901,7 +915,7 @@ names, and the pointers in `pointers.tsv` stay valid for all of them.
 **How the inserter resolves labels** (not written yet):
 1. Encode every string, placing each one and recording the new address of every `@label` and
    `[LABEL @…]`.
-2. Write each reference inside the text (`JUMP`, `CHOICEn`, `TEST FLAG`) with the new address of
+2. Write each reference inside the text (`JUMP`, `CHOICEn`, `TEST`) with the new address of
    its label.
 3. For every row of `pointers.tsv`, write the new address of `target_label` at `ptr_offset`. For
    `code_split` rows, write the low word there and the bank byte at the address in `note`.
@@ -917,7 +931,7 @@ and the logic tags in the same order. Change the text and formatting freely.
 
 | Keep exactly, in order | Free to change |
 |---|---|
-| `[JUMP]`, `[CHOICEn]`, `[TEST FLAG A/B]`, `[SET FLAG A]`, `[CLEAR FLAG A]`, `[GIVE ITEM]`, `[SFX]`, raw codes such as `[0F C8 00 02 00]`, speakers (`[SPEAKER]`, `[CHACHA]`, `[SHIINE]`, `[RIYA]`, `[SERAVI]`, `[SAVEBIRD]`), `[LABEL]`, `[END]` | Text, `[BREAK]`, `[PAUSE]`, `[BLURB1-8]`, `[NORMAL]`, `[BOLD]`, `[LAZY]`, `[HEART]`, `[TEARDROP]`, `[NOTE]`, `[PAW]` |
+| `[JUMP]`, `[CHOICEn]`, `[TEST]`, `[TEST B]`, `[SET]`, `[CLEAR]`, `[GIVE ITEM]`, `[SFX]`, raw codes such as `[0F C8 00 02 00]`, speakers (`[SPEAKER]`, `[CHACHA]`, `[SHIINE]`, `[RIYA]`, `[SERAVI]`, `[SAVEBIRD]`), `[LABEL]`, `[END]` | Text, `[BREAK]`, `[PAUSE]`, `[BLURB1-8]`, `[NORMAL]`, `[BOLD]`, `[LAZY]`, `[HEART]`, `[TEARDROP]`, `[NOTE]`, `[PAW]` |
 
 **Quizzes:** each question is a `[CHOICE3]` whose wrong options all jump to the "wrong" label
 (`@C5ED61` ざんねんでした in クイーズ's quiz) and whose right option jumps to the next question.
@@ -1020,7 +1034,7 @@ string at a new offset and then updated the pointer location given on that line.
 | | Count |
 |---|---|
 | Referenced by at least one pointer outside the text | 1,069 |
-| Reached only from other text (`JUMP`, `CHOICE`, `TEST FLAG`) | 697 |
+| Reached only from other text (`JUMP`, `CHOICE`, `TEST`) | 697 |
 | No pointer found | 28 |
 | Referenced by **more than one** pointer (all must be updated) | 281 |
 
@@ -1029,7 +1043,7 @@ string at a new offset and then updated the pointer location given on that line.
 | Type | Count | Where | Notes |
 |---|---|---|---|
 | `c3_record` | 1,646 | Bank `$C3`, `$30000`–`$3E279` | Records describing NPCs or events. The pointer follows a word of `0004`, `0000` or `0002`; for example `$30C44`: `04 00 [2C 1C C6]`. Probably the `$17`-byte records per map read at `$C0:6BBE` (`docs/ARRGH.TXT`). Most NPC dialogue comes from here. |
-| `text_*` | 1,157 | Inside the script | Arguments of `JUMP`, `CHOICEn` and `TEST FLAG`. Relocated through labels. |
+| `text_*` | 1,157 | Inside the script | Arguments of `JUMP`, `CHOICEn` and `TEST`. Relocated through labels. |
 | `c1_table` | 229 | Bank `$C1` | One table of packed 3-byte pointers at `$C1:0B79`–`$C1:0E27`, all into block 2 (`$C4xxxx`), read at `$C1:CC03` with a random index: short shouts, possibly said in battle *(?)*. |
 | `event_0006` | 181 | Banks `$C2`/`$C3` | Event command `0006` "start dialogue": `06 00 [LL HH Cx]`. |
 | `c3_dialogue_table` | 81 | `$3DED3`–`$3E259` | The map dialogue table at `$C3:DECB`: 83 entries of 11 bytes, ended by `FFFF`. Words 0 and 2 are matched against `$0330`/`$0332`, word 4 is a flag that must be set (0 = none), word 6 is the kind, then 3 bytes. Kind 0: a text pointer (read at `$C0:9402` into `$090A`). Kind 1 (entries 2 and 3): a number for `$0348` (read at `$C0:9391`), not text. |
@@ -1057,7 +1071,7 @@ is one string in three parts:
 * `[CHACHA]` says the title. The second half of the `$AA6E` table points here.
 * `[SHIINE]` finishes with `…の巻`. This part is reached through a label from other text.
 
-The flag-setup strings contain only `[SET FLAG A]`/`[CLEAR FLAG A]` codes and need no
+The flag-setup strings contain only `[SET]`/`[CLEAR]` codes and need no
 translation.
 
 **What an inserter has to handle:**
@@ -1072,7 +1086,7 @@ translation.
    For all of these, the inserter has to work out where that point falls in the new text.
 2. **Empty strings.** 322 pointers target a bare `FF 00`. Most of these are the run of
    `FF 00 FF 00 …` at `$C3E25E`–`$C3E279` just before block 1. `$C3E25E` is the usual "end the
-   conversation" target of `TEST FLAG A`. Keep those addresses valid, or point the pointers at
+   conversation" target of `TEST`. Keep those addresses valid, or point the pointers at
    another `FF 00`.
 3. **Split pointers in code.** Only the two title-screen ones are known. Others would have to be
    found by tracing the code.

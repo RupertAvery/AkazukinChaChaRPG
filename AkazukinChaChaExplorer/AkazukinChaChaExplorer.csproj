@@ -9,10 +9,12 @@
     <RootNamespace>AkazukinChaChaExplorer</RootNamespace>
     <AssemblyName>AkazukinChaChaExplorer</AssemblyName>
     <Title>Akazukin Chacha Explorer</Title>
+    <ApplicationIcon>Resources\chacha.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <None Update="Config\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <Resource Include="Resources\chacha.ico" />
   </ItemGroup>
 
 </Project>

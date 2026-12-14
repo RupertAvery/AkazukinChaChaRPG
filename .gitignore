@@ -6,3 +6,8 @@ __pycache__
 /obj
 /rom
 /script
+*.sfc
+*.smc
+*.ips
+*.bps
+*.srm

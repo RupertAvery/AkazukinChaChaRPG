@@ -21,13 +21,16 @@
   ],
 
   "maps": [
-    { "id": 1, "name": "Seravi's house (opening)", "notes": "saves/map01-house-*.state" },
+    { "id": 1, "name": "Seravi's house (opening)", "notes": "saves/map01-house-*.state, return-from-mirror.state" },
     { "id": 3, "name": "Village square, Carnival tent", "notes": "saves/map03-*.state, carnival-accessible.state" },
     { "id": 4, "name": "Inside the Carnival tent", "notes": "curtain corridor and crate room; saves/map04-*.state, inside-tent.state" },
     { "id": 5, "name": "Palace hall and throne room", "notes": "saves/map05-*.state, bottom-tower-chars.state" },
     { "id": 6, "name": "Village houses by the pond", "notes": "saves/map06-village-houses.state" },
     { "id": 8, "name": "Fairy's crystal cave", "notes": "quiz with クイーズ; saves/map08-*.state" },
+    { "id": 9, "name": "Field with a dirt path", "notes": "saves/map09-field-path.state" },
     { "id": 13, "name": "Snowfield", "notes": "saves/snow-area.state" },
+    { "id": 21, "name": "Frog village", "notes": "frog-face blocks, save bird, frog house; the frog boss battle keeps 21 in $0326; saves/frog-*.state, inside-frog-house.state, save-bird-before-frog-boss.state and the effect states" },
+    { "id": 28, "name": "Forest", "notes": "saves/map28-forest.state" },
     { "id": 30, "name": "Cave with a ladder", "notes": "saves/map30-cave-ladder.state" },
     { "id": 34, "name": "Totem pillar climb", "notes": "saves/climb-tower.state" },
     { "id": 35, "name": "Palace top floor, throne", "notes": "saves/palace-top.state, map35-throne-room-balloon.state" },
