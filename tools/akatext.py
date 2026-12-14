@@ -103,7 +103,7 @@ SPEAKERS = {
 #   kind: "none"   - no arguments
 #         "raw2"   - 2 unknown bytes
 #         "raw4"   - 4 unknown bytes
-#         "flag"   - flag16
+#         "flag"   - flag16 = byte * 8 + bit, written $byte,bit
 #         "flagp"  - flag16 + ptr24
 #         "ptr"    - ptr24
 #         "choice" - (code - $16) x ptr24
@@ -113,9 +113,9 @@ CONTROL_CODES = {
     0x00: ("END", "none"),
     0x01: ("BREAK", "none"),
     0x03: ("JUMP", "ptr"),
-    0x04: ("TEST FLAG A", "flagp"),
-    0x05: ("SET FLAG A", "flag"),
-    0x06: ("CLEAR FLAG A", "flag"),
+    0x04: ("TEST", "flagp"),         # [TEST $byte,bit @label]: jump if story flag A is set
+    0x05: ("SET", "flag"),           # [SET $byte,bit]
+    0x06: ("CLEAR", "flag"),         # [CLEAR $byte,bit]
     0x09: ("PAUSE", "none"),
     0x0A: ("0A", "raw2"),
     0x0B: ("0B", "none"),
@@ -135,7 +135,7 @@ CONTROL_CODES = {
     0x19: ("CHOICE3", "choice"),
     0x1A: ("CHOICE4", "choice"),
     0x1B: ("CHOICE5", "choice"),
-    0x1C: ("TEST FLAG B", "flagp"),
+    0x1C: ("TEST B", "flagp"),       # like TEST, on the B flags ($7E:0634); unused
     0x1D: ("1D", "raw4"),
     0x1E: ("1E", "none"),
     0x1F: ("1F", "none"),
@@ -378,9 +378,9 @@ def format_token(tok: Token) -> str:
         v = tok.args[0]
         return f"[{tag} {v:02X}]" if v <= 0xFF else f"[{tag} {v:04X}]"
     if tok.code in (0x05, 0x06):
-        return f"[{tag} &H{tok.args[0]:X},{tok.args[1]}]"
+        return f"[{tag} ${tok.args[0]:X},{tok.args[1]}]"
     if tok.code in (0x04, 0x1C):
-        return f"[{tag} &H{tok.args[0]:X},{tok.args[1]} {label_name(tok.targets[0])}]"
+        return f"[{tag} ${tok.args[0]:X},{tok.args[1]} {label_name(tok.targets[0])}]"
     if tok.targets:
         return f"[{tag} " + " ".join(label_name(t) for t in tok.targets) + "]"
     if tok.args:

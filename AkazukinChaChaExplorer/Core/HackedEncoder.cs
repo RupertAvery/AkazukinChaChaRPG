@@ -158,13 +158,16 @@ public sealed class HackedEncoder
     private static string Arg(TagItem tag, int i)
         => i < tag.Args.Length ? tag.Args[i] : throw new ArgumentException($"missing argument {i + 1}");
 
-    /// <summary>"&amp;H20,4" = flag byte $20, bit 4 = word $104.</summary>
+    /// <summary>"$20,4" = flag byte $20, bit 4 = word $104.</summary>
     private static int ParseFlag(string s)
     {
+        if (s.Equals("FLAG", StringComparison.OrdinalIgnoreCase) || s.StartsWith("&H", StringComparison.OrdinalIgnoreCase))
+            throw new FormatException("this is the old form: write [SET $20,4], [CLEAR $20,4], [TEST $20,4 @label] or [TEST B $20,4 @label]");
         var parts = s.Split(',');
-        if (parts.Length != 2) throw new FormatException($"flag '{s}' should look like &H20,4");
-        int b = Hex.Parse(parts[0].StartsWith("&H", StringComparison.OrdinalIgnoreCase) || parts[0].StartsWith('$') || parts[0].StartsWith("0x") ? parts[0] : "&H" + parts[0]);
-        int bit = int.Parse(parts[1]);
+        if (parts.Length != 2 || !parts[0].StartsWith('$') || parts[0].Length < 2
+            || !int.TryParse(parts[0][1..], System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out int b)
+            || !int.TryParse(parts[1], out int bit) || bit is < 0 or > 7 || b > 0x1FFF)
+            throw new FormatException($"flag '{s}' should be $byte,bit, such as $20,4");
         return b * 8 + bit;
     }
 

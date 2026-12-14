@@ -17,7 +17,7 @@ public static class TagParser
 {
     private static readonly string[] MultiWord =
     {
-        "TEST FLAG A", "TEST FLAG B", "SET FLAG A", "CLEAR FLAG A", "GIVE ITEM",
+        "TEST B", "GIVE ITEM",
     };
 
     public static List<ScriptItem> Parse(string text)

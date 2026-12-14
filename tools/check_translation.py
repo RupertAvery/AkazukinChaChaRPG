@@ -15,8 +15,8 @@ Japanese text replaced (README section 6.5).  Rules:
   * Keep every [LABEL @Cxxxxx] inside the same string, and keep the ones
     that follow a [PAUSE] at the start of a balloon.
   * Keep the *logic* tags of each string in the same order:
-      references    [JUMP @..] [CHOICEn @.. @..] [TEST FLAG A/B &H.. @..]
-      flags         [SET FLAG A ..] [CLEAR FLAG A ..]
+      references    [JUMP @..] [CHOICEn @.. @..] [TEST $byte,bit @..] [TEST B ..]
+      flags         [SET $byte,bit] [CLEAR $byte,bit]
       game effects  [GIVE ITEM ..] [SFX ..] raw codes like [0F C8 00 02 00]
       speakers      [SPEAKER ..] [CHACHA] [SHIINE] [RIYA] [SERAVI] [SAVEBIRD]
       [LABEL @..] and [END]

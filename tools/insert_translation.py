@@ -18,7 +18,7 @@ only writes bytes:
   1. Grow it to layout.romSize, filling
      the new space with $FF.  The ROM-size byte at $FFD7 is raised if needed.
   2. Write "data" at "newOffset" for every string that has data (translated,
-     moved, or with a moved JUMP/CHOICE/TEST FLAG target).
+     moved, or with a moved JUMP/CHOICE/TEST target).
   3. Write "newTarget" at every pointer "location" (3 bytes, or a 2-byte low
      word plus the bank byte at "bankLocation" for the split pointers).
   4. Optionally fill the freed original script ranges with $FF (--clear-freed).

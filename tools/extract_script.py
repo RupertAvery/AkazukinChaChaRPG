@@ -33,7 +33,7 @@ README section 6.4 for the columns).
 
   [LABEL @Cxxxxx] a place inside a string that a JUMP/CHOICE/TEST jumps to,
                   or that an event script points at directly (after a [PAUSE])
-  [JUMP @Cxxxxx], [CHOICE2 @a @b], [TEST FLAG A &Hx,y @Cxxxxx]
+  [JUMP @Cxxxxx], [CHOICE2 @a @b], [TEST $x,y @Cxxxxx]
                   references to labels
   $Cxxxxx         a fixed address outside the script, written unchanged.
                   $C3E25E (an empty string just before block 1) is the usual
@@ -103,7 +103,7 @@ def write_pointers(path, rom, decoded, refs, starts, after_pause) -> int:
         for loc in locs:
             add(loc, target, ak.classify_pointer(rom, loc))
 
-    # 2. pointers inside the text (JUMP / CHOICE / TEST FLAG arguments)
+    # 2. pointers inside the text (JUMP / CHOICE / TEST arguments)
     for ss in decoded.values():
         for s in ss:
             for tok in s.tokens:

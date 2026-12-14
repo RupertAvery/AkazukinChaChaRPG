@@ -33,7 +33,7 @@ copier-headed ROMs both work.
   are split when they are opened: the text after such a `[LABEL]` moves to that string, and a
   message lists what moved. Save to keep it.
 * Line breaks in the box are only for reading. Use `[BREAK]` for a new line and `[PAUSE]` for a new balloon.
-* The rules are those of README §6.5: logic tags (`JUMP`, `CHOICEn`, `TEST/SET/CLEAR FLAG`, `GIVE ITEM`,
+* The rules are those of README §6.5: logic tags (`JUMP`, `CHOICEn`, `TEST`, `SET`, `CLEAR`, `GIVE ITEM`,
   `SFX`, raw codes such as `[0F C8 00 02 00]`, speakers, `LABEL`, `END`) must stay in order. Text and
   formatting can change.
 * Below the box:
@@ -53,7 +53,7 @@ copier-headed ROMs both work.
 ## Finding your way around the script
 
 * **References**, under the original, list the labels the string's `JUMP`, `CHOICEn` and
-  `TEST FLAG` tags go to (→), and the strings elsewhere whose tags come to this string or one of its
+  `TEST` tags go to (→), and the strings elsewhere whose tags come to this string or one of its
   inner labels (←). Click a label to go there; double-click or Enter works too. A jump to an inner
   label selects its `[LABEL …]` line; following an incoming reference selects the tag that comes here.
 * The references also list the pointers from **outside the script** that start the string or one
@@ -112,7 +112,7 @@ copier-headed ROMs both work.
 **How the layout works:**
 * Each translated string is encoded with the translated encoding (README §5.3). That includes the
   `$31`–`$3A` dictionary, which the ROM page can turn off.
-* Untranslated strings keep their original bytes and length. Their `JUMP`/`CHOICE`/`TEST FLAG`
+* Untranslated strings keep their original bytes and length. Their `JUMP`/`CHOICE`/`TEST`
   targets are rewritten when the strings they point at move.
 * The **strategy** (picked on the ROM page, saved in the file, listed in `explorer.json` `layout`)
   says where strings go:
@@ -129,7 +129,7 @@ copier-headed ROMs both work.
 * the new offset of every string and inner label;
 * the layout strategy, the patched ROM size, how full each region is, and which ranges were freed;
 * `data`: the bytes to write at `newOffset` for every string that changed (translated, moved, or
-  with a moved target), with the `JUMP`/`CHOICE`/`TEST FLAG` pointers already resolved. Strings
+  with a moved target), with the `JUMP`/`CHOICE`/`TEST` pointers already resolved. Strings
   without `data` stay as they are in the ROM;
 * every pointer outside the script blocks, with its old and new target: the 3-byte pointers found
   by search, plus the two split pointers in code (`bankLocation`).

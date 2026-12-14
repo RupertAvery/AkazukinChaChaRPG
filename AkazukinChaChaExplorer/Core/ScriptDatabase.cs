@@ -14,7 +14,7 @@ public sealed class TextPointer
     public string? Note { get; init; }
 }
 
-/// <summary>A JUMP / CHOICE / TEST FLAG argument that names a label: From is the string holding the tag.</summary>
+/// <summary>A JUMP / CHOICE / TEST argument that names a label: From is the string holding the tag.</summary>
 public sealed record ScriptReference(ScriptString From, Token Token, int Target, string TargetLabel, string TagText);
 
 public sealed class ScriptBlock
@@ -221,8 +221,8 @@ public sealed class ScriptDatabase
             int v = tok.Args[0];
             return v <= 0xFF ? $"[{tag} {v:X2}]" : $"[{tag} {v:X4}]";
         }
-        if (tok.ArgKind == "flag") return $"[{tag} &H{tok.Args[0]:X},{tok.Args[1]}]";
-        if (tok.ArgKind == "flagp") return $"[{tag} &H{tok.Args[0]:X},{tok.Args[1]} {LabelName(tok.Targets[0])}]";
+        if (tok.ArgKind == "flag") return $"[{tag} ${tok.Args[0]:X},{tok.Args[1]}]";
+        if (tok.ArgKind == "flagp") return $"[{tag} ${tok.Args[0]:X},{tok.Args[1]} {LabelName(tok.Targets[0])}]";
         if (tok.Targets.Length > 0) return $"[{tag} " + string.Join(" ", tok.Targets.Select(LabelName)) + "]";
         if (tok.Args.Length > 0) return $"[{tag} " + string.Join(" ", tok.Args.Select(a => a.ToString("X2"))) + "]";
         return $"[{tag}]";
