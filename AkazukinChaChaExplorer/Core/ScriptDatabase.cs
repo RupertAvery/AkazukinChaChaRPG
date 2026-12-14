@@ -14,6 +14,9 @@ public sealed class TextPointer
     public string? Note { get; init; }
 }
 
+/// <summary>A JUMP / CHOICE / TEST FLAG argument that names a label: From is the string holding the tag.</summary>
+public sealed record ScriptReference(ScriptString From, Token Token, int Target, string TargetLabel, string TagText);
+
 public sealed class ScriptBlock
 {
     public required BlockConfig Config { get; init; }
@@ -33,6 +36,9 @@ public sealed class ScriptDatabase
     public Dictionary<string, ScriptString> ByLabel { get; } = new();
     /// <summary>Every label (string starts and inner labels) and the string holding it.</summary>
     public Dictionary<string, (ScriptString Owner, int Offset)> Labels { get; } = new();
+
+    /// <summary>Label target (file offset) -> the tags in the script that point at it.</summary>
+    private readonly Dictionary<int, List<ScriptReference>> incoming = new();
 
     private readonly RomImage rom;
     private readonly ScriptConfig cfg;
@@ -58,27 +64,43 @@ public sealed class ScriptDatabase
             dec.Warnings.Add($"jump target ${t:X6} is not on a token boundary");
         }
 
-        // Event scripts can start a dialogue right after a [PAUSE].
+        // Event scripts can start a dialogue right after a [PAUSE]: these become labels only when a pointer
+        // to them is found (as do the extraEntryPoints below).  (Text after a [CHOICEn] is its own string: CHOICEn is a terminator in the config.)
         var afterPause = new HashSet<int>();
         foreach (var s in all)
             for (int i = 0; i < s.Tokens.Count - 1; i++)
                 if (s.Tokens[i].IsControl(0x09)) afterPause.Add(s.Tokens[i + 1].Offset);
 
+        // Other places checked by hand where an event or record starts the text part-way through a string.
+        foreach (var e in cfg.ExtraEntryPoints)
+        {
+            if (tokenOffsets.Contains(e.Offset)) afterPause.Add(e.Offset);
+            else dec.Warnings.Add($"extra entry point ${e.Offset:X6} is not on a token boundary");
+        }
+
         var targets = new HashSet<int>(starts);
         targets.UnionWith(jumpTargets);
         targets.UnionWith(afterPause);
-        Refs = FindPointers(targets, cfg.PointerSearchStart, cfg.PointerSearchEnd);
+        Refs = FindPointers(targets, cfg.PointerSearchStart, cfg.PointerSearchEnd,
+                            cfg.IgnorePointers.Select(i => i.Location).ToHashSet());
 
         EntryPoints.UnionWith(jumpTargets);
         foreach (var o in afterPause)
             if (Refs.TryGetValue(o, out var l) && l.Count > 0) EntryPoints.Add(o);
 
         foreach (var s in all) Describe(s);
+        foreach (var s in all)
+            foreach (var r in OutgoingRefs(s))
+            {
+                if (!incoming.TryGetValue(r.Target, out var list)) incoming[r.Target] = list = new();
+                list.Add(r);
+            }
 
         // External pointers (the ones an inserter must rewrite besides the text itself).
         foreach (var (target, locs) in Refs)
             foreach (var loc in locs)
-                Pointers.Add(new TextPointer { Location = loc, Target = target, Type = Classify(loc), Uncertain = loc < 0x10000 });
+                Pointers.Add(new TextPointer { Location = loc, Target = target, Type = Classify(loc),
+                    Uncertain = loc < 0x10000 && !cfg.PointerTables.Any(t => t.Contains(loc)) });   // bank $C0 match outside the known tables
         foreach (var sp in cfg.SplitPointers)
         {
             int target = RomImage.ToFile(rom.Word(sp.Low) | (rom[sp.Bank] << 16));
@@ -86,6 +108,53 @@ public sealed class ScriptDatabase
         }
         Pointers.Sort((a, b) => a.Location.CompareTo(b.Location));
         Warnings.AddRange(dec.Warnings.Distinct());
+    }
+
+    /// <summary>The labels this string's tags point at, in order.</summary>
+    public List<ScriptReference> OutgoingRefs(ScriptString s)
+    {
+        var list = new List<ScriptReference>();
+        foreach (var tok in s.Tokens)
+            foreach (var t in tok.Targets)
+                list.Add(new ScriptReference(s, tok, t, LabelName(t), FormatToken(tok)));
+        return list;
+    }
+
+    /// <summary>The tags elsewhere in the script that point at this string's start or one of its inner labels.</summary>
+    public List<ScriptReference> IncomingRefs(ScriptString s)
+    {
+        var list = new List<ScriptReference>();
+        if (incoming.TryGetValue(s.Offset, out var a)) list.AddRange(a);
+        foreach (var (off, _) in s.InnerLabels)
+            if (incoming.TryGetValue(off, out var b)) list.AddRange(b);
+        return list;
+    }
+
+    /// <summary>The string holding a file offset, if the offset is inside a script block.</summary>
+    public ScriptString? StringAt(int offset)
+    {
+        foreach (var b in Blocks)
+        {
+            if (!b.Config.Contains(offset)) continue;
+            foreach (var s in b.Strings)
+                if (offset >= s.Offset && offset < s.End) return s;
+        }
+        return null;
+    }
+
+    /// <summary>Resolves what the user typed in Go To: "@C62099", "C62099", "$C62099" (CPU) or "062099" / "0x62099" (file offset).
+    /// Returns the string and the offset to show, preferring an exact label, else the string containing the address.</summary>
+    public (ScriptString String, int Offset)? Resolve(string text)
+    {
+        var t = text.Trim().TrimStart('@', '$', '[').TrimEnd(']');
+        if (t.StartsWith("LABEL ", StringComparison.OrdinalIgnoreCase)) t = t[6..].Trim().TrimStart('@', '$');
+        if (t.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) t = t[2..];
+        if (!int.TryParse(t, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out int v))
+            return null;
+        int offset = v >= 0x400000 ? RomImage.ToFile(v) : v;
+        if (Labels.TryGetValue(LabelName(offset), out var exact)) return (exact.Owner, exact.Offset);
+        var s = StringAt(offset);
+        return s != null ? (s, offset) : null;
     }
 
     public bool InScript(int offset) => cfg.Blocks.Any(b => b.Contains(offset));
@@ -159,7 +228,8 @@ public sealed class ScriptDatabase
         return $"[{tag}]";
     }
 
-    private Dictionary<int, List<int>> FindPointers(HashSet<int> targets, int lo, int hi)
+    /// <summary>Raw byte search for 24-bit pointers to the targets, leaving out the locations in `ignore`.</summary>
+    private Dictionary<int, List<int>> FindPointers(HashSet<int> targets, int lo, int hi, HashSet<int> ignore)
     {
         var want = new Dictionary<int, int>();
         foreach (var t in targets) want[rom.ToCpu(t)] = t;
@@ -168,7 +238,7 @@ public sealed class ScriptDatabase
         for (int i = lo; i < hi - 2 && i + 2 < d.Length; i++)
         {
             int v = d[i] | (d[i + 1] << 8) | (d[i + 2] << 16);
-            if (want.TryGetValue(v, out int t)) found[t].Add(i);
+            if (want.TryGetValue(v, out int t) && !ignore.Contains(i)) found[t].Add(i);
         }
         return found.Where(kv => kv.Value.Count > 0).ToDictionary(kv => kv.Key, kv => kv.Value);
     }
@@ -176,11 +246,14 @@ public sealed class ScriptDatabase
     /// <summary>Guess what kind of data a pointer sits in (README 7).</summary>
     private string Classify(int loc)
     {
+        var table = cfg.PointerTables.FirstOrDefault(t => t.Type != null && t.Contains(loc) && (loc - t.Start) % t.EntrySize == 0);
+        if (table != null) return table.Type!;
         int prev = loc >= 2 ? rom[loc - 2] | (rom[loc - 1] << 8) : -1;
         int bank = loc >> 16;
         if (bank == 0x00) return "code_c0?";
         if (bank == 0x01) return "c1_table";
         if (prev == 0x0006) return "event_0006";
+        if (bank == 0x02 && loc >= 4 && (rom[loc - 4] | (rom[loc - 3] << 8)) == 0x0007 && rom[loc - 1] == 0x00) return "event_0007";
         if (bank == 0x03 && (prev == 0x0000 || prev == 0x0002 || prev == 0x0004)) return "c3_record";
         return "other?";
     }

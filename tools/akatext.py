@@ -145,7 +145,9 @@ CONTROL_CODES = {
 
 
 # Codes after which the reader never falls through to the next byte.
-STRING_TERMINATORS = (0x00, 0x03)      # [END], [JUMP]
+# An entry ends where the text cannot run on: [END], [JUMP] and [CHOICE2-5]
+# (a choice always jumps; all 140 in the game are followed by a label).
+STRING_TERMINATORS = (0x00, 0x03, 0x18, 0x19, 0x1A, 0x1B)
 
 # ---------------------------------------------------------------------------
 # Decoder
@@ -267,6 +269,38 @@ KNOWN_SPLIT_POINTERS = [
 ]
 
 
+# Byte-search matches that are not pointers, checked by hand (explorer.json
+# "ignorePointers"): find_pointers leaves them out, so nothing rewrites them.
+IGNORE_POINTERS = {
+    0x004D38,   # word table just before the chapter table at $C0:4D51
+    0x0059E7,   # repeating data in bank $C0
+    0x00602F,   # operand of JSR $9562 / JML $C60000 (copy-protection crash?)
+    0x007A05,   # operand of JSR $9562 / JML $C3E27A
+    0x00B83F,   # code: JSR $2EEB / JSR $B8C4
+    0x01125C,   # list of bank numbers C0..D4
+    0x011262,   # list of bank numbers C0..D4
+    0x013610,   # palette colours
+    0x016574,   # code: LDA [$18],Y / STA $53C4
+    0x029CAE,   # sprite tile data
+    0x02B0F9,   # tile data
+    0x032233,   # overlaps the real record pointer at $32234
+    0x033C44,   # overlaps the real record pointer at $33C46
+    0x03E005,   # misaligned in the map dialogue table, overlaps $3E007
+}
+
+# Places inside a string where something outside the script starts the text,
+# though they follow no [PAUSE] (explorer.json "extraEntryPoints").
+EXTRA_ENTRY_POINTS = {
+    0x05D26E,   # NPC record at $315FA, after [0F 1C 00 02 00] in @C5D1ED
+}
+
+# Pointer tables whose pointers get a type of their own:
+# (offset of the first pointer, count, entry size, type)
+TYPED_POINTER_TABLES = [
+    (0x03DED3, 83, 11, "c3_dialogue_table"),   # map dialogue table at $C3:DECB, read at $C0:9402
+]
+
+
 def read_split_pointer(rom: bytes, lo_at: int, bank_at: int) -> int:
     return to_file(rom[lo_at] | (rom[lo_at + 1] << 8) | (rom[bank_at] << 16))
 
@@ -274,14 +308,19 @@ def read_split_pointer(rom: bytes, lo_at: int, bank_at: int) -> int:
 def classify_pointer(rom: bytes, loc: int) -> str:
     """Guess what kind of data a 3-byte text pointer found at `loc` sits in.
     Based on observed patterns only (README section 7)."""
+    for start, count, size, ptype in TYPED_POINTER_TABLES:
+        if start <= loc < start + count * size and (loc - start) % size == 0:
+            return ptype
     prev = rom[loc - 2] | (rom[loc - 1] << 8) if loc >= 2 else -1
     bank = loc >> 16
     if bank == 0x00:
-        return "code_c0?"            # often an accidental byte match: check by hand
+        return "code_c0?"            # chapter tables; anything else: check by hand
     if bank == 0x01:
         return "c1_table"            # packed 3-byte pointer list into block 2
     if prev == 0x0006:
         return "event_0006"          # event command 0006 'start dialogue'
+    if bank == 0x02 and loc >= 4 and rom[loc - 4] == 0x07 and rom[loc - 3] == 0x00 and rom[loc - 1] == 0x00:
+        return "event_0007"          # event command 0007, a word, then the text address
     if bank == 0x03 and prev in (0x0000, 0x0002, 0x0004):
         return "c3_record"           # NPC/event record field ($17-byte records?)
     return "other?"
@@ -291,7 +330,7 @@ def find_pointers(rom: bytes, targets: set[int],
                   search: tuple[int, int] = POINTER_SEARCH_RANGE) -> dict[int, list[int]]:
     """Find little-endian 24-bit $Cx pointers to each target file offset.
     Returns {target: [pointer locations]}.  Raw byte search, so expect the
-    odd false positive (especially for short-looking addresses in code)."""
+    odd false positive; the ones checked by hand are in IGNORE_POINTERS."""
     want = {}
     for t in targets:
         cpu = to_cpu(t)
@@ -301,7 +340,7 @@ def find_pointers(rom: bytes, targets: set[int],
     for i in range(lo, hi - 2):
         key = rom[i:i + 3]
         t = want.get(key)
-        if t is not None:
+        if t is not None and i not in IGNORE_POINTERS:
             found[t].append(i)
     return found
 

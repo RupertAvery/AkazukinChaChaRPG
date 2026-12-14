@@ -6,6 +6,7 @@ namespace AkazukinChaChaExplorer.ViewModels;
 public sealed class NavNode : Observable
 {
     private bool isExpanded;
+    private bool isSelected;
 
     public string Header { get; }
     public string? ToolTip { get; init; }
@@ -13,6 +14,7 @@ public sealed class NavNode : Observable
     public Func<object>? CreatePage { get; init; }
 
     public bool IsExpanded { get => isExpanded; set => Set(ref isExpanded, value); }
+    public bool IsSelected { get => isSelected; set => Set(ref isSelected, value); }
 
     public NavNode(string header, Func<object>? createPage = null)
     {

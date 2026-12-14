@@ -128,6 +128,12 @@ def check(path: str, orig: Script, all_labels: set[str]) -> tuple[list[str], lis
         if label not in orig.strings:
             continue
         o, t = orig.strings[label], trans.strings[label]
+        moved = [l for l in re.findall(r"\[LABEL @([0-9A-F]{6})", t) if l in orig.strings and l != label]
+        if moved:
+            # Written against an older dump, when strings ran on past a [CHOICEn].
+            errors.append(f"@{label}: " + ", ".join(f"@{l}" for l in moved) + " is now a string of its own "
+                          "(strings end at [CHOICEn]); start a new entry there instead of the [LABEL]")
+            continue
         lo, lt = logic(o), logic(t)
         if lo != lt:
             # point at the first difference

@@ -29,7 +29,7 @@ Anything marked *(?)* is a guess or comes from a note that was never confirmed.
 | `AkazukinChaChaExplorer/` | WPF explorer and translation editor (.NET 8): script banks with balloon previews in the English or Japanese font, tile sheets, maps. Saves translations as JSON with the new offsets and pointer changes. Everything it knows about the game is in its `Config/*.json`. See its `README.md`. |
 | `gfx/` | Output of the Python tools: `gfx/extracted/` (tile sheets), `gfx/maps/` (rendered maps). |
 | `bin/` | 2006-era Windows toolchain: x816, IPS.EXE, Snes9x, ZSNES, bsnes, SNESEDIT, TLP, BGMAPPER, Lunar Address. |
-| `trans.cfg`, `COMPILE.BAT` | ld65 linker config and build script. |
+| `trans.cfg`, `COMPILE.BAT` | ld65 linker config and build script (§10). The build writes `obj/`, `patch.ips` (code patch), `code.sfc` (clean ROM + code patch) and `patched.sfc` (with the translation). |
 
 ### ROM files
 
@@ -140,7 +140,7 @@ The four script blocks are separated by `$FF` padding. Together they total 154,9
 
 | Range | Size | Use |
 |---|---|---|
-| `$C0:BC03`–`$C0:FEFF` | ~17 KB | New code: `DICT_CODE` `$BC10`, `WRAP_CODE` `$BE00`, `VFW_CODE` `$C000`, `FontWidth` `$C100`. |
+| `$C0:BC03`–`$C0:FEFF` | ~17 KB | New code and data: `DICT_CODE` `$BC10`, `WRAP_CODE` `$BE00`, `VFW_CODE` `$C000`, `FontWidth` `$C100`, `DICT_TBL` `$C180`, title-screen strings `$C200`. About 15.6 KB from `$C251` on is still free. |
 | `$15C600`–`$15FFFF` | 14,847 bytes | The tail of the original font, where the kanji glyphs are. It becomes free once the English font replaces them. |
 | `$03E27A`–`$063FB5` | 154,939 bytes | The original script blocks, rewritten in place (explorer layout "In place"). |
 | `$180000`–`$1FFFFF` | 524,288 bytes | 2 MB expansion (`$D8:0000`–`$DF:FFFF`). The header already declares 16 Mbit. The explorer's default layout moves the whole script here and frees the original blocks. |
@@ -860,7 +860,10 @@ python tools/extract_script.py ["Akazukin Chacha (Japan).sfc"] [-o script/extrac
 
 Each string starts with a `@Cxxxxx refs: …` header: the string's label (§6.5), then the pointer
 locations found for it. Places inside a string that something points at appear as
-`[LABEL @Cxxxxx]`. Strings end at `[END]` or `[JUMP]`.
+`[LABEL @Cxxxxx]`. Strings end where the text cannot run on: at `[END]`, `[JUMP]` or
+`[CHOICEn]` (a choice always jumps to one of its targets; every one of the 140 choices is followed
+by a label). So the text after a choice is a string of its own, such as the chapter 3 opening
+`@C5A8FB`. A `[LABEL]` inside a string is always one the text before it runs into, after a `[PAUSE]`.
 
 The extractor also writes `pointers.tsv`, with one row for every known pointer to text. These
 are the locations an inserter has to rewrite when it moves strings.
@@ -870,14 +873,14 @@ are the locations an inserter has to rewrite when it moves strings.
 | `ptr_offset`, `ptr_cpu` | Where the 3-byte pointer is stored (for `code_split`, where the low word is) |
 | `target_offset`, `target_cpu`, `target_block` | What it points to in the original ROM |
 | `target_label` | The target's label (`@C62099`), or `$C3E25E` for a fixed address outside the script. The inserter writes the label's new address here. |
-| `target_kind` | One of the following:<br>• `start`: start of a string<br>• `after_pause`: mid-string entry point right after a `[PAUSE]`<br>• `mid`: anywhere else inside a string<br>• `empty`: a bare `FF 00` |
-| `type` | One of the following:<br>• `c3_record`: NPC/event record in bank `$C3`<br>• `event_0006`: event command "start dialogue"<br>• `c1_table`: any match in bank `$C1`; most belong to the pointer list at `$C1:0B79`<br>• `code_c0?`: a byte match in the code bank; check by hand<br>• `other?`: unclassified<br>• `text_jump`, `text_choiceN`, `text_test_flag_a`/`_b`: pointers inside the script<br>• `code_split`: a pointer the code builds from two immediate operands |
+| `target_kind` | One of the following:<br>• `start`: start of a string<br>• `after_pause`: mid-string entry point right after a `[PAUSE]` (or one listed in `akatext.EXTRA_ENTRY_POINTS`)<br>• `mid`: anywhere else inside a string<br>• `empty`: a bare `FF 00` |
+| `type` | One of the following:<br>• `c3_record`: NPC/event record in bank `$C3`<br>• `event_0006`: event command "start dialogue"<br>• `event_0007`: event command `0007` (a word, then the text address)<br>• `c3_dialogue_table`: the map dialogue table at `$C3:DECB`<br>• `c1_table`: the pointer list at `$C1:0B79`<br>• `code_c0?`: a match in the code bank (the chapter tables)<br>• `other?`: unclassified; none are left<br>• `text_jump`, `text_choiceN`, `text_test_flag_a`/`_b`: pointers inside the script<br>• `code_split`: a pointer the code builds from two immediate operands |
 | `context` | 4 bytes before the pointer, the pointer itself in brackets, and 2 bytes after |
 | `note` | For `code_split`: where the bank byte is |
 
-Pointers found by byte search are candidates, not confirmed. The `?` types in particular need
-checking. Some `code_c0?` hits look real: `$C0:4D38`–`$4D5x` is a table of 4-byte entries
-(pointer + `$00`) that points at flag-setup scripts.
+Pointers found by byte search are candidates. Every match in this ROM has been checked against
+the bytes around it (see 7, "Matches that are not pointers"); the 14 that are not pointers are in
+`akatext.IGNORE_POINTERS` and are left out.
 
 ### 6.5 Labels and translation files
 
@@ -1012,25 +1015,26 @@ is reached through a 24-bit `$Cx` pointer, so translated text **can be moved and
 provided every pointer to it is rewritten. That is how the 2006 inserter worked: it wrote each
 string at a new offset and then updated the pointer location given on that line.
 
-**How strings are reached** (1,654 strings):
+**How strings are reached** (1,794 strings):
 
 | | Count |
 |---|---|
-| Referenced by at least one pointer outside the text | 1,060 |
-| Reached only from other text (`JUMP`, `CHOICE`, `TEST FLAG`) | 566 |
+| Referenced by at least one pointer outside the text | 1,069 |
+| Reached only from other text (`JUMP`, `CHOICE`, `TEST FLAG`) | 697 |
 | No pointer found | 28 |
 | Referenced by **more than one** pointer (all must be updated) | 281 |
 
-**Where the pointers are** (3,327 in total; the `type` column of `pointers.tsv`):
+**Where the pointers are** (3,330 in total; the `type` column of `pointers.tsv`):
 
 | Type | Count | Where | Notes |
 |---|---|---|---|
-| `c3_record` | 1,713 | Bank `$C3`, `$30000`–`$3E279` | Records describing NPCs or events. The pointer follows a word of `0004`, `0000` or `0002`; for example `$30C44`: `04 00 [2C 1C C6]`. Probably the `$17`-byte records per map read at `$C0:6BBE` (`docs/ARRGH.TXT`). Most NPC dialogue comes from here. |
+| `c3_record` | 1,646 | Bank `$C3`, `$30000`–`$3E279` | Records describing NPCs or events. The pointer follows a word of `0004`, `0000` or `0002`; for example `$30C44`: `04 00 [2C 1C C6]`. Probably the `$17`-byte records per map read at `$C0:6BBE` (`docs/ARRGH.TXT`). Most NPC dialogue comes from here. |
 | `text_*` | 1,157 | Inside the script | Arguments of `JUMP`, `CHOICEn` and `TEST FLAG`. Relocated through labels. |
-| `c1_table` | 233 | Bank `$C1` | 229 of these form one table of packed 3-byte pointers at `$C1:0B79`–`$C1:0E27`, all into block 2 (`$C4xxxx`). Purpose unknown; possibly item or system messages *(?)*. The other 4 (`$1125C`, `$11262`, `$13610`, `$16574`) are scattered matches in the same bank, labeled only by their bank, and not checked. |
-| `event_0006` | 178 | Banks `$C2`/`$C3` | Event command `0006` "start dialogue": `06 00 [LL HH Cx]`. |
-| `code_c0?` | 29 | Bank `$C0` | Byte matches in the code bank. Most of them belong to the two tables below. The rest (`$4D38`, `$59E7`, `$602F`, `$7A05`, `$B83F`) have not been checked and may be accidental. |
-| `other?` | 15 | | Didn't match any known pattern. Not checked. |
+| `c1_table` | 229 | Bank `$C1` | One table of packed 3-byte pointers at `$C1:0B79`–`$C1:0E27`, all into block 2 (`$C4xxxx`), read at `$C1:CC03` with a random index: short shouts, possibly said in battle *(?)*. |
+| `event_0006` | 181 | Banks `$C2`/`$C3` | Event command `0006` "start dialogue": `06 00 [LL HH Cx]`. |
+| `c3_dialogue_table` | 81 | `$3DED3`–`$3E259` | The map dialogue table at `$C3:DECB`: 83 entries of 11 bytes, ended by `FFFF`. Words 0 and 2 are matched against `$0330`/`$0332`, word 4 is a flag that must be set (0 = none), word 6 is the kind, then 3 bytes. Kind 0: a text pointer (read at `$C0:9402` into `$090A`). Kind 1 (entries 2 and 3): a number for `$0348` (read at `$C0:9391`), not text. |
+| `code_c0?` | 24 | Bank `$C0` | The chapter tables below. |
+| `event_0007` | 10 | Bank `$C2` | Event command `0007`: `07 00`, a word (`01`, `02`, `03`, `0A`, `62`, `8C`), then `[LL HH Cx]`. It usually follows an `0006`, as at `$20F2D`/`$20F34`. What the word does is not known. |
 | `code_split` | 2 | `$C0:B397`, `$C0:B529` | Title-screen messages. The code loads the address as two separate operands (`LDA #lo` … `LDX #bank`), so a byte search cannot find them. They are listed by hand in `akatext.KNOWN_SPLIT_POINTERS`. |
 
 **Pointer tables in bank `$C0`.** Each entry is 4 bytes: a 3-byte pointer followed by `$00`.
@@ -1039,9 +1043,13 @@ string at a new offset and then updated the pointer location given on that line.
 |---|---|---|
 | `$C0:4D51`–`$4D7D` | 12 | Strings in block 1 that only set flags (`$C3E37E`, `$C3E427`, …), plus empty strings at `$C3E260`–`$C3E272`. `TRANS1.TXT` rewrote two of them. Possibly one entry per chapter *(?)*. |
 | `$C0:AA6E`–`$AAC9` | 24 (2 × 12) | The first 12 point at chapter title strings (`第1話` …) in block 1. The second 12 point at the text **after the `[PAUSE]`** in those same strings. |
+| `$C3:DECB`–`$E25B` | 83 × 11 bytes | The map dialogue table (`c3_dialogue_table` above). |
 
 In both tables only entries 1–7 and 10 point at real strings. Entries 8, 9, 11 and 12 point at
-the empty strings at `$C3E260`–`$C3E276`, so the game appears to have 8 chapters.
+the empty strings at `$C3E260`–`$C3E276`, so the game appears to have 8 chapters. Entry 10
+is the eighth chapter (its title card says `第8話！`), so the chapter number in `$0320` jumps from
+7 to 10. Both tables are read with index (`$0320` − 1) × 4: `$4D51` at `$C0:94B6`, `$AA6E` at
+`$C0:B503`.
 
 All of these strings are in block 1, so the extractor already dumps them. Each chapter title card
 is one string in three parts:
@@ -1055,13 +1063,14 @@ translation.
 **What an inserter has to handle:**
 
 1. **Pointers that don't point at the start of a string.** The `target_kind` column shows them:
-   * 89 point just after a `[PAUSE]` (for example `$30E6C` → `$C62882`, and the second half of
+   * Some point just after a `[PAUSE]` (for example `$30E6C` → `$C62882`, and the second half of
      `$C0:AA6E`).
-   * 221 point elsewhere inside a string. For example, the title-screen pointer `$C3E27C` skips
-     the string's leading `FF 20` blurb code.
+   * One NPC record points elsewhere inside a string (`$315FA` → `$C5D26E`, see above).
+   * 28 point at other places inside a string that are not labels. For example, the
+     title-screen pointer `$C3E27C` skips the string's leading `FF 20` blurb code.
 
    For all of these, the inserter has to work out where that point falls in the new text.
-2. **Empty strings.** 324 pointers target a bare `FF 00`. Most of these are the run of
+2. **Empty strings.** 322 pointers target a bare `FF 00`. Most of these are the run of
    `FF 00 FF 00 …` at `$C3E25E`–`$C3E279` just before block 1. `$C3E25E` is the usual "end the
    conversation" target of `TEST FLAG A`. Keep those addresses valid, or point the pointers at
    another `FF 00`.
@@ -1081,8 +1090,36 @@ translation.
 6. **Strings end at `[JUMP]` as well as `[END]`.** The bytes after a `[JUMP]` begin a new string
    with its own pointers. The 2006 dumps split only at `[END]`.
 
-Every row of `pointers.tsv` found by byte search is a **candidate**. The `?` types (`code_c0?`,
-`other?`) especially need checking by hand.
+**Matches that are not pointers.** A raw byte search also finds data that merely looks like a
+pointer. `00 00 C6` is common, so `@C60000` had 10 matches and only `$2088A`
+(an `0006` command) is real. These 14 were checked by hand and are left out
+(`akatext.IGNORE_POINTERS`, `ignorePointers` in `explorer.json`). Writing a new address over
+them would break code or data:
+
+| Location | Points at | What the bytes are |
+|---|---|---|
+| `$04D38` | `@C60000` | word table just before the chapter table at `$C0:4D51` |
+| `$059E7` | `@C60000` | repeating data |
+| `$0602F`, `$07A05` | `@C60000`, `@C3E27A` | operands of `JSR $9562 / JML $C60000` and `JML $C3E27A`: jumps into the start of the text, probably deliberate crashes in copy-protection checks (`$7A05` follows checks of the ROM header) |
+| `$0B83F` | `@C4202E` | code: `JSR $2EEB / JSR $B8C4` |
+| `$1125C`, `$11262` | `@C40000`, `@C60000` | a list of bank numbers `C0`, `C1` … `D4` |
+| `$13610` | `@C60000` | palette colours |
+| `$16574` | `@C48D18` | code: `LDA [$18],Y / STA $53C4` |
+| `$29CAE`, `$2B0F9` | `@C60000`, `@C45CC5` | tile data |
+| `$32233`, `$33C44` | `@C60000` | shifted 1 and 2 bytes onto the real record pointers at `$32234` and `$33C46` |
+| `$3E005` | `@C60000` | misaligned in the map dialogue table, overlapping the real pointer at `$3E007` |
+
+To check a new match: real pointers sit in a structure, at the same place in records a fixed
+distance apart (`$17` bytes for NPC records, 11 for the map dialogue table), after `06 00` or
+`07 00 xx 00` in event scripts, or in a table the code reads. The inserter also stops if two
+pointers share a byte.
+
+**Entry points that follow no `[PAUSE]`.** The search only looks for pointers to string starts,
+jump targets and the token after each `[PAUSE]`. One NPC record starts a dialogue elsewhere:
+`$315FA` → `$C5D26E`, inside `@C5D1ED` after `[0F 1C 00 02 00]`. It is listed in
+`akatext.EXTRA_ENTRY_POINTS` (`extraEntryPoints` in `explorer.json`), so it becomes the label
+`[LABEL @C5D26E]` and is relocated. A scan of every NPC record, event command and table entry
+found no others.
 
 Other pointers that are hard-coded in the program code:
 
@@ -1181,78 +1218,139 @@ The text engine is in bank `$C0`. The original routines are:
 | `$4461` | New 8-row glyph blit loop that calls `VFW_CODE`, then `TEST_COL` |
 | `$44B0` / `$44CB` | Glyph size `$1C` (28) → `$0E` (14) |
 | `$44F6` / `$44FB` | `[BREAK]` pads to 16 columns, using glyph `$3E` |
-| `$B397` / `$B529` | Title screen string pointers, moved to `$C3:E27C` |
+| `$B397` / `$B529` | Title screen string pointers, moved to `$C0:C200` / `$C0:C21D` |
 | `$BC10` | `DICT_CODE` and `TBLDCT` |
 | `$BE00` | `WRAP_CODE`: looks ahead to the next space or control code and breaks the line if `column + word length ≥ blurb width` |
 | `$C000` | `VFW_CODE` (nibble-shifting blitter) and `TEST_COL` |
 | `$C100` | `FontWidth` table |
-| `$5C600` | Dictionary strings (`DICT_TBL`) |
+| `$C180` | Dictionary strings (`DICT_TBL`) |
+| `$C200` | English title screen strings |
 | `$158000` | Font |
-| `$3E27C` | English title screen strings |
 
 ---
 
 ## 10. Build
 
-The patch is assembled with **cc65** (its `ca65` assembler and `ld65` linker). The project page
-is <https://github.com/oliverschmidt/cc65>. For Windows, download the snapshot build
-<https://sourceforge.net/projects/cc65/files/cc65-snapshot-win64.zip>, unzip it, and add its
-`bin` folder to `PATH`. `COMPILE.BAT` adds `C:\Tools\compilers\cc65\bin`; change that line if you
-unzip it somewhere else.
+**Requirements:**
+* **cc65**, for its `ca65` assembler and `ld65` linker. The project page is
+  <https://github.com/oliverschmidt/cc65>. For Windows, download the snapshot build
+  <https://sourceforge.net/projects/cc65/files/cc65-snapshot-win64.zip> and unzip it.
+  `COMPILE.BAT` looks in `%CC65_HOME%\bin` (default `C:\Tools\compilers\cc65`) and then on
+  `PATH`.
+* **Python 3**, for `tools/insert_translation.py`.
+* The clean ROM, `Akazukin Chacha (Japan).sfc`, in the repository root.
+
+**Building:**
 
 ```bat
-ca65 --cpu 65816 -I src -o obj/trans.o src/trans.asm
-ld65 -C trans.cfg -o patch.ips obj/trans.o
+COMPILE.BAT                       :: code patch only  -> patch.ips, code.sfc
+COMPILE.BAT translation-en.json   :: also the script  -> patched.sfc
 ```
 
-Build switches in `TRANS.ASM`:
+`COMPILE.BAT` runs these steps:
 
+```bat
+ca65 --cpu 65816 -I src -l obj\trans.lst -o obj\trans.o src\TRANS.ASM
+ld65 -C trans.cfg -m obj\trans.map -o patch.ips obj\trans.o
+python tools\insert_translation.py --ips patch.ips -o code.sfc
+python tools\insert_translation.py translation-en.json --ips patch.ips -o patched.sfc
+```
+
+**How the patch is built:**
+* The source writes an IPS file directly. Each `Patch addr` … `Eop 0` block in the ASM becomes one
+  IPS record.
+* `Patch` writes the file offset and a length, then `.org addr` so labels get their SNES
+  addresses. The length is the distance between two labels that `Patch` and `Eop` define. ca65
+  resolves it at the end of assembly.
+* `Eop` refuses empty records and records over `$FFFF` bytes.
+* `trans.cfg` only copies the bytes out in order, with no padding.
+
+`patch.ips` is a normal IPS file, so any IPS tool can apply it. Every code change and string is in
+the free `$FF` space of bank `$C0` (§3.2), so it never touches the script blocks. The inserter
+also refuses to write a string over bytes the IPS wrote.
+
+**Build switches in `TRANS.ASM`:**
 * `IPS_SMCHDR`: set to YES to add `$200` to every offset when patching a headered `.smc`.
 * `VFW_ENABLED`: `1` for the variable-width font (the default), `0` for the fixed 8×14 font.
 
+The `.charmap` in `TRANS.ASM` turns ASCII in `.byte "..."` strings into the translated encoding
+(§5.3): letters, digits, space, and all the punctuation the font has. Characters without a mapping
+pass through unchanged, which in this encoding makes them control codes, so add a mapping before
+using a new one. The source characters are written as numbers (`.charmap $41 + i, …`), because
+ca65 also runs character constants such as `'A'` through the charmap.
+
 ### Inserting the translation
 
-`tools/insert_translation.py` builds the patched ROM from a translation JSON saved by
-`AkazukinChaChaExplorer` (File > Save translation). The JSON already holds the encoded bytes and
-the new address of every string that changes, and every pointer's new target, so the tool only
-writes bytes:
+`tools/insert_translation.py` builds the patched ROM from the code patch and a translation JSON
+saved by `AkazukinChaChaExplorer` (File > Save translation). The JSON already holds the encoded
+bytes and the new address of every string that changes, and every pointer's new target, so the
+tool only writes bytes:
 
 ```bat
-python tools/insert_translation.py translation-en.json -o patched.sfc
-python tools/insert_translation.py translation-en.json --base code-patched.sfc -o out.sfc --patch out.bps
+python tools/insert_translation.py translation-en.json --ips patch.ips -o patched.sfc
+python tools/insert_translation.py --ips patch.ips -o code.sfc               :: code patch only
+python tools/insert_translation.py translation-en.json --base other.sfc -o out.sfc
 ```
 
-It grows the ROM to the layout's size (2 MB for the default layout), writes the strings and
-pointers, and fixes the header checksum. It stops without writing anything if strings have errors,
-the layout overflows, a string falls outside its region or crosses a bank, or strings overlap
-(`--force` overrides this). Pointers whose bytes in the base ROM are neither the old nor the new
-target are skipped and listed. That happens when the base already has the ASM patch, which repoints
-the title-screen strings (`$C0:B397`, `$C0:B529`). Other options:
-* `--skip-uncertain`: leave out the 29 bank `$C0` search matches.
+**Steps:**
+1. Apply each `--ips` patch to the base ROM. The default base is the clean ROM.
+2. Grow the ROM to the layout's size: 2 MB for the default layout.
+3. Write the strings and pointers.
+4. Fix the header checksum.
+
+**It stops without writing anything if:**
+* a string has errors;
+* the layout overflows;
+* a string falls outside its region or crosses a bank;
+* strings overlap each other, or overlap bytes the IPS wrote;
+* two pointers share a byte (one of them is a search match that is not a pointer: add it to
+  `ignorePointers`).
+
+`--force` builds anyway.
+
+**Skipped pointers:** a pointer whose bytes in the base are neither the old nor the new target is
+skipped and listed. With `patch.ips` applied, this always happens to the two title-screen
+pointers (`$C0:B397`, `$C0:B529`), because the ASM points them at its own English strings.
+
+**Other options:**
+* `--skip-uncertain`: leave out bank `$C0` search matches outside the known tables (none at
+  present: the ones that were not pointers are in `ignorePointers`).
 * `--clear-freed`: fill the freed original script ranges with `$FF`.
-* `--patch FILE.bps|.ips`: write a patch against the clean ROM with `flips.exe`.
+* `--patch FILE.ips`: write an IPS of the result against the clean ROM, with RLE records for the
+  expansion fill. A `.bps` needs `flips.exe` in the repository root or on `PATH`.
 
-### Known issues with the ca65 port
+### Fixed in the ca65 port
 
-These were found while writing this document and have not been fixed.
+These were wrong in the first ca65 port (commit `44cb840`) and are fixed now:
 
-1. **The output is not a valid IPS.** The `Patch` macro writes IPS record headers with the length
-   set to `$0000` and uses `.org` (which changes the assembler's address but not where the bytes
-   go in the output). ld65 then pads the output to `$180000` with zeros, because `trans.cfg` says
-   `fill = yes`. The result is a 1.5 MB stream of IPS records whose lengths are all zero. The
-   comment in `trans.cfg` describes a different approach: write a full patched ROM and diff it
-   with Flips. That would need each patch placed at its file offset, not written as an IPS
-   record.
-2. **The charmap also converts the IPS magic strings.** `.charmap` maps `A`–`Z` to `$80+`, so
-   `IPSOpen`/`IPSClose` emit `P\x80TCH` and `\x84\x8E\x85` instead of `PATCH`/`EOF`. You can see this
-   in the first bytes of `patch.ips`.
-3. **The charmap disagrees with the table for punctuation.** `TRANS.ASM` maps
-   `.`→`$C1`, `,`→`$C2`, `!`→`$C5`. §5.3 and `HACKED.TB2` use `.`=`$C0`,
-   `,`=`$C1`, `!`=`$C4`. `?`=`$C6` matches in both.
-4. **`DICT_TBL = $5C600` is inside script block 3** (`$50000`–`$5FD04`); a string starts exactly at
-   `$5C600`. The 2006 ROM (`AKA.SMC`) also put the dictionary there, so block 3 strings in that
-   area get overwritten. The free area at `$15C600` (§3.2) may have been the intended location.
-   The explorer's 2 MB layout moves the script out of block 3, which avoids the clash.
-5. `TEST_COL` is marked "buggy, causes crashes" in the original source.
-6. `AUTOWRAP` adds with `ADC $0946` without clearing carry first, so the carry left over from the
+1. **No valid patch was produced.** IPS lengths were written as `$0000`, and ld65 padded the
+   output to 1.5 MB with zeros. Records now carry real lengths, and `trans.cfg` has no fill.
+2. **The dispatcher overwrote `$C0:3FFC`.** The port ended the `$3FD9` hook with `JMP $3FFC`, which
+   made it 3 bytes longer than the original. Its last byte replaced the `REP #$30` at `$3FFC`, the
+   point every control-code handler returns to, so the first `[BREAK]` would have crashed. It now
+   branches straight to `$3FFC` like the 2006 code, and an `.assert` keeps the hook below `$3FFC`.
+3. **The charmap only mapped `A`, `a` and `0`.** `.charmap 'A' + i` ran `'A'` through the charmap
+   being built, so every later letter mapped the wrong character. The title-screen and dictionary
+   strings came out as raw ASCII, which this encoding reads as control and dictionary codes. The
+   IPS header came out as `P\x80TCH`.
+4. **Punctuation was off by one, and `'` wasn't mapped.** `.`, `,` and `!` were `$C1`, `$C2` and
+   `$C5`; the font has them at `$C0`, `$C1` and `$C4` (§5.3). "Don't" put a raw `$27`
+   (`[BLURB8]`) into the save prompt.
+5. **The dictionary and title strings overwrote script text.** `DICT_TBL` was at `$5C600`, inside
+   script block 3, and the title strings were at `$3E27C`, inside block 1. Both now live in bank
+   `$C0` (`$C180` and `$C200`).
+
+Apart from these fixes, the assembled code matches the 2006 build in `AKA.SMC`:
+* **Dispatcher and hooks:** identical byte for byte.
+* **`DICT_CODE`, `WRAP_CODE`, `VFW_CODE`:** the only differences are bank bytes `$00` where x816
+  wrote `$C0` (the same ROM in HiROM), and two `BCC @Out` that branch straight to `@Out` instead of
+  to a `BRA @Out`.
+* **The font** differs, because `FONTVFW.BIN` was redrawn after 2006.
+
+### Known issues
+
+1. `TEST_COL` is marked "buggy, causes crashes" in the original source. This has not been checked.
+2. `AUTOWRAP` adds with `ADC $0946` without clearing carry first, so the carry left over from the
    previous `CMP` can add 1 to the sum.
+3. **The patched ROM has not been run in an emulator yet.** The checks so far compare bytes with
+   the 2006 build and decode the strings.

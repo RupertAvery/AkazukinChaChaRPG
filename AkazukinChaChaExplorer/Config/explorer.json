@@ -38,6 +38,75 @@
       { "low": "0x00B398", "bank": "0x00B39B", "note": "title screen 'which one' msg: LDA #lo / LDX #bank at $C0:B397" },
       { "low": "0x00B52A", "bank": "0x00B530", "note": "title screen 'press START' msg: LDA #lo ... LDA #bank at $C0:B529" }
     ],
+    // Byte-search matches that are not pointers, checked by hand: never listed, never rewritten.
+    // Writing a new address over these would break code or data (or a real pointer they overlap).
+    "ignorePointers": [
+      { "location": "0x004D38", "note": "word table just before the chapter table at $C0:4D51 (... 66 D7 00 00 C6 D7 ...)" },
+      { "location": "0x0059E7", "note": "repeating data in bank $C0 (01 00 00 01 00 C6 ...)" },
+      { "location": "0x00602F", "note": "operand of JSR $9562 / JML $C60000 at $C0:602B: a jump into the start of the text bank, probably a deliberate crash in a copy-protection check" },
+      { "location": "0x007A05", "note": "operand of JSR $9562 / JML $C3E27A at $C0:7A01: the same kind of jump, after checks of the ROM header" },
+      { "location": "0x00B83F", "note": "code: JSR $2EEB / JSR $B8C4 at $C0:B83D" },
+      { "location": "0x01125C", "note": "list of bank numbers C0, C1, C2 ... D4 in bank $C1, not pointers" },
+      { "location": "0x011262", "note": "list of bank numbers C0, C1, C2 ... D4 in bank $C1, not pointers" },
+      { "location": "0x013610", "note": "palette colours in bank $C1" },
+      { "location": "0x016574", "note": "code: LDA [$18],Y / STA $53C4 at $C1:6573" },
+      { "location": "0x029CAE", "note": "sprite tile data in bank $C2" },
+      { "location": "0x02B0F9", "note": "tile data in bank $C2" },
+      { "location": "0x032233", "note": "1 byte before the real NPC record pointer at $32234 (-> $C5C600)" },
+      { "location": "0x033C44", "note": "2 bytes before the real NPC record pointer at $33C46 (-> $C578C6)" },
+      { "location": "0x03E005", "note": "misaligned in the map dialogue table; overlaps the real pointer at $3E007 (-> $C517C6)" }
+    ],
+    // Places inside a string where something outside the script starts the text but that follow no
+    // [PAUSE] (the usual case), checked by hand.  They become labels when a pointer to them is found.
+    "extraEntryPoints": [
+      { "offset": "0x05D26E", "note": "NPC record at $315FA starts @C5D1ED here, after [0F 1C 00 02 00]" }
+    ],
+    // Tables of text pointers (file offsets).  Shown under Scripts > Pointer tables.
+    // start is the offset of the first entry's pointer; entries are entrySize bytes apart.
+    // type (optional) is the pointer type given to the table's pointers.
+    "pointerTables": [
+      {
+        "name": "Chapter setup scripts",
+        "start": "0x004D51", "count": 12, "entrySize": 4, "entryName": "Entry {n}",
+        "description": "One script per chapter, run when the chapter starts. The targets are strings in script1 that only set and clear story flags, so they need no translation. Indexed by the chapter variable $0320: entries 1-7 are chapters 1-7 and entry 10 is the eighth chapter (its title card says 第8話); entries 8, 9, 11 and 12 point at empty strings.",
+        "readBy": "$C0:94B6: LDA $0320 (chapter number), DEC, ASL, ASL, TAX, LDA $C04D51,X / $C04D53,X into the text pointer $090A/$090C, then JSR $3F80 runs the script."
+      },
+      {
+        "name": "Chapter title cards",
+        "start": "0x00AA6E", "count": 12, "entrySize": 4, "entryName": "Entry {n}",
+        "description": "The title card shown when a chapter starts: [RIYA] announces 第n話！, [PAUSE], then [CHACHA] says the title and [SHIINE] ends with …の巻. Entries 1-7 are chapters 1-7; entry 10 is the eighth chapter (第8話！ にぼぼ100世 誕生だ！), so $0320 jumps from 7 to 10; entries 8, 9, 11 and 12 point at empty strings.",
+        "readBy": "$C0:B503: LDA $0320 (chapter number), DEC, ASL, ASL, TAX, LDA $C0AA6E,X / $C0AA70,X into $090A/$090C."
+      },
+      {
+        "name": "Chapter titles (after the pause)",
+        "start": "0x00AA9E", "count": 12, "entrySize": 4, "entryName": "Entry {n}",
+        "description": "Second half of the title-card table: the same strings, from just after the [PAUSE], where [CHACHA] says the chapter title. Probably used to show the title alone (on the save or chapter screen?).",
+        "readBy": "Not found by a byte search: probably read through the title-card code with an index $30 higher (?)."
+      },
+      {
+        "name": "Battle cheers (?)",
+        "start": "0x010B79", "count": 229, "entrySize": 3, "entryName": "Message {n}",
+        "description": "229 packed pointers into script2: short shouts such as げーんき！, 戦う元気！ もどってきてっ！！ and おきてっ！ ごはんよ！. They look like lines said in battle when a character's spirit is restored or they are woken up, but this is a guess.",
+        "readBy": "$C1:CC03: an index worked out from a random number (JSR $A232) times 3, then LDA $C10B79,X / $C10B7B,X into $090A/$090C."
+      },
+      {
+        "name": "Map dialogue table",
+        "start": "0x03DED3", "count": 83, "entrySize": 11, "entryName": "Entry {n}", "type": "c3_dialogue_table",
+        "description": "83 entries of 11 bytes at $C3:DECB, ended by FFFF: word 0 and word 2 are matched against $0330 and $0332 (probably the map and the spot or event), word 4 is a story flag that must be set (0 = none), word 6 is the kind, then 3 bytes. Kind 0: the 3 bytes are a text pointer (the dialogue to start). Kind 1: they are a number put in $0348 instead (entries 2 and 3, $79 and $7A), not text.",
+        "readBy": "$C0:9402: walks the table from $C3:DECB 11 bytes at a time until FFFF; an entry matches when word 0 = $0330, word 2 = $0332 and the flag in word 4 (if not 0) passes JSR $4A8C, and kind 0 puts the pointer at +8 into $090A/$090C. $C0:9391 does the same for kind 1 and puts +8 into $0348."
+      }
+    ],
+    // What each pointer type is.  Shown under Scripts > Pointers by type.
+    "pointerTypes": [
+      { "id": "c3_record", "title": "NPC and event records", "description": "Records in the event-script area ($30000-$3E279): the pointer follows a word of 0000, 0002 or 0004, for example $30C44: 04 00 [2C 1C C6]. Probably the $17-byte records per map read at $C0:6BBE. Most NPC dialogue starts here." },
+      { "id": "event_0006", "title": "Event command 0006 (start dialogue)", "description": "Event-script command 06 00 followed by a 3-byte text address: start this dialogue now. Cutscenes use it, such as the chapter 3 opening at $20C16 -> $C5A8FB." },
+      { "id": "event_0007", "title": "Event command 0007 (dialogue with an argument)", "description": "Event-script command 07 00, a word argument (01, 02, 03, 0A, 62 or 8C so far), then a 3-byte text address. It usually comes right after an 0006 command, as at $20F2D/$20F34. What the argument does is not known yet." },
+      { "id": "c3_dialogue_table", "title": "Map dialogue table", "description": "The text pointers of the 11-byte table at $C3:DECB (see Pointer tables)." },
+      { "id": "c1_table", "title": "Bank $C1 pointers", "description": "The table at $C1:0B79 (see Pointer tables). Four other matches in bank $C1 turned out not to be pointers and are in ignorePointers." },
+      { "id": "code_c0?", "title": "Matches in the code bank $C0", "description": "The chapter tables at $C0:4D51, $C0:AA6E and $C0:AA9E (see Pointer tables). Five other matches in bank $C0 turned out not to be pointers and are in ignorePointers; any new match outside the tables is marked unchecked." },
+      { "id": "other?", "title": "Unclassified", "description": "Matches that fit no known pattern. None are left in this ROM: add new ones to a type, or to ignorePointers if they are not pointers." },
+      { "id": "code_split", "title": "Title screen (built by code)", "description": "The code loads these addresses as two operands (LDA #low ... LDX #bank), so a byte search cannot find them; they are listed in splitPointers. The ca65 patch points them at its own English strings." }
+    ],
     // args: none | raw2 | raw4 | flag | flagp | ptr | choice | speak | word
     "controlCodes": [
       { "code": "0x00", "tag": "END", "args": "none", "terminator": true },
@@ -61,10 +130,10 @@
       { "code": "0x15", "tag": "LAZY", "args": "none" },
       { "code": "0x16", "tag": "16", "args": "none" },
       { "code": "0x17", "tag": "SFX", "args": "word" },
-      { "code": "0x18", "tag": "CHOICE2", "args": "choice", "count": 2 },
-      { "code": "0x19", "tag": "CHOICE3", "args": "choice", "count": 3 },
-      { "code": "0x1A", "tag": "CHOICE4", "args": "choice", "count": 4 },
-      { "code": "0x1B", "tag": "CHOICE5", "args": "choice", "count": 5 },
+      { "code": "0x18", "tag": "CHOICE2", "args": "choice", "count": 2, "terminator": true },
+      { "code": "0x19", "tag": "CHOICE3", "args": "choice", "count": 3, "terminator": true },
+      { "code": "0x1A", "tag": "CHOICE4", "args": "choice", "count": 4, "terminator": true },
+      { "code": "0x1B", "tag": "CHOICE5", "args": "choice", "count": 5, "terminator": true },
       { "code": "0x1C", "tag": "TEST FLAG B", "args": "flagp" },
       { "code": "0x1D", "tag": "1D", "args": "raw4", "note": "jingle, then area music after n seconds" },
       { "code": "0x1E", "tag": "1E", "args": "none" },

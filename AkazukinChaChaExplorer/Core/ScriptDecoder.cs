@@ -123,7 +123,7 @@ public sealed class ScriptDecoder
         return new Token { Offset = pos, Kind = TokenKind.Text, Text = c, Code = b, Length = 1 };
     }
 
-    /// <summary>Splits a block into strings ending at a terminator ([END] / [JUMP]);
+    /// <summary>Splits a block into strings ending at a terminator ([END] / [JUMP] / [CHOICEn]);
     /// FF FF padding ends the block.</summary>
     public List<ScriptString> DecodeBlock(BlockConfig block)
     {

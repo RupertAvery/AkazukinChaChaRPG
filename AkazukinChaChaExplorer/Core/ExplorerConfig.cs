@@ -82,6 +82,55 @@ public sealed class ScriptConfig
     public List<ControlCodeConfig> ControlCodes { get; set; } = new();
     public List<SpeakerConfig> Speakers { get; set; } = new();
     public List<string> FormattingTags { get; set; } = new();
+    /// <summary>Known tables of text pointers, shown under Scripts > Pointer tables.</summary>
+    public List<PointerTableConfig> PointerTables { get; set; } = new();
+    /// <summary>What each pointer type (TextPointer.Type) is, shown under Scripts > Pointers by type.</summary>
+    public List<PointerTypeConfig> PointerTypes { get; set; } = new();
+    /// <summary>Byte-search matches that are not pointers (checked by hand): never listed or rewritten.</summary>
+    public List<IgnoredPointerConfig> IgnorePointers { get; set; } = new();
+    /// <summary>Offsets inside strings where something outside the script starts the text, though they
+    /// follow no [PAUSE]: searched for pointers and made labels like the after-[PAUSE] ones.</summary>
+    public List<EntryPointConfig> ExtraEntryPoints { get; set; } = new();
+}
+
+public sealed class IgnoredPointerConfig
+{
+    /// <summary>File offset of the 3 bytes that look like a pointer.</summary>
+    public int Location { get; set; }
+    public string Note { get; set; } = "";
+}
+
+public sealed class EntryPointConfig
+{
+    /// <summary>File offset of the token where the text starts.</summary>
+    public int Offset { get; set; }
+    public string Note { get; set; } = "";
+}
+
+public sealed class PointerTableConfig
+{
+    public string Name { get; set; } = "";
+    /// <summary>Pointer type given to the table's pointers, if set (otherwise the usual guess).</summary>
+    public string? Type { get; set; }
+    /// <summary>File offset of the first entry's pointer (entries are EntrySize bytes apart).</summary>
+    public int Start { get; set; }
+    public int Count { get; set; }
+    /// <summary>Bytes per entry: the 3-byte pointer comes first.</summary>
+    public int EntrySize { get; set; } = 3;
+    /// <summary>Name of each entry; {n} is its number from 1.</summary>
+    public string EntryName { get; set; } = "Entry {n}";
+    public string Description { get; set; } = "";
+    /// <summary>The code that reads the table, and how.</summary>
+    public string ReadBy { get; set; } = "";
+    public int End => Start + Count * EntrySize - 1;
+    public bool Contains(int offset) => offset >= Start && offset <= End;
+}
+
+public sealed class PointerTypeConfig
+{
+    public string Id { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Description { get; set; } = "";
 }
 
 public sealed class BlockConfig

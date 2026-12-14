@@ -28,13 +28,14 @@ VFW_ENABLED = 1
 ; ---------------------------------------------------------------------------
 ; Addresses
 ; ---------------------------------------------------------------------------
-DICT_TBL        = $5C600
-DICT_CODE       = $BC10
-WRAP_CODE       = $BE00
-VFW_CODE        = $C000
-FontWidth       = $C100
-
-WELCOME_MSG_PTR = $3E27C
+; All new code and data goes in the free ($FF) space of bank $C0,
+; $C0:BC03-$C0:FEFF.  Nothing here may overlap the script blocks.
+DICT_CODE       = $BC10         ; $BC10-$BC79
+WRAP_CODE       = $BE00         ; $BE00-$BE90
+VFW_CODE        = $C000         ; $C000-$C0D7
+FontWidth       = $C100         ; $C100-$C17F
+DICT_TBL        = $C180         ; dictionary strings (was $5C600, inside script 3)
+WELCOME_MSG_PTR = $C200         ; title-screen strings (was $3E27C, inside script 1)
 
 ; RAM variables
 MID_COL         = $0A00
@@ -43,28 +44,51 @@ CTR_COL         = $0A04
 BLURB_W         = $0A06
 
 ; ---------------------------------------------------------------------------
-; Character map  (source byte → tile index)
+; Character map  (ASCII → translated encoding, README 5.3)
+;
+; The source characters are written as numbers: ca65 runs character
+; constants such as 'A' through the charmap too, so after the first
+; .charmap 'A' would no longer mean $41.
+; Byte = $80 + glyph index in the English font.
 ; ---------------------------------------------------------------------------
-        ; Uppercase A–Z → $80..$99
         .repeat 26, i
-            .charmap 'A' + i, $80 + i
+            .charmap $41 + i, $80 + i           ; A-Z  -> $80-$99
         .endrep
-
-        ; Lowercase a–z → $9A..$B3
         .repeat 26, i
-            .charmap 'a' + i, $80 + 26 + i
+            .charmap $61 + i, $9A + i           ; a-z  -> $9A-$B3
         .endrep
-
-        ; Digits 0–9 → $B4..$BD
         .repeat 10, i
-            .charmap '0' + i, $80 + 52 + i
+            .charmap $30 + i, $B4 + i           ; 0-9  -> $B4-$BD
         .endrep
 
         .charmap $20, $BE       ; space
-        .charmap $21, $C5       ; !
+        .charmap $2E, $C0       ; .
+        .charmap $2C, $C1       ; ,
+        .charmap $3B, $C2       ; ;
+        .charmap $3A, $C3       ; :
+        .charmap $21, $C4       ; !
         .charmap $3F, $C6       ; ?
-        .charmap $2C, $C2       ; ,
-        .charmap $2E, $C1       ; .
+        .charmap $22, $C8       ; "
+        .charmap $27, $C9       ; '
+        .charmap $7E, $CA       ; ~
+        .charmap $40, $CB       ; @
+        .charmap $23, $CC       ; #
+        .charmap $25, $CD       ; %
+        .charmap $5E, $CE       ; ^
+        .charmap $26, $CF       ; &
+        .charmap $2A, $D0       ; *
+        .charmap $2D, $D1       ; -
+        .charmap $3D, $D2       ; =
+        .charmap $5F, $D3       ; _
+        .charmap $2B, $D4       ; +
+        .charmap $28, $D6       ; (
+        .charmap $29, $D7       ; )
+        .charmap $3C, $D8       ; <
+        .charmap $3E, $D9       ; >
+        .charmap $5B, $DA       ; [
+        .charmap $5D, $DB       ; ]
+        .charmap $7B, $DC       ; {
+        .charmap $7D, $DD       ; }
 
 ; ---------------------------------------------------------------------------
 ; IPS header
@@ -104,7 +128,7 @@ BLURB_W         = $0A06
         CMP #$00BE
         BNE @NotSpace
         JSR WRAP_CODE
-        BCS @WrapTaken          ; carry set = wrap occurred
+        BCS $3FFC               ; carry set = wrap occurred: carry on with the text
 
 @NotSpace:
         CMP #$0080
@@ -114,12 +138,10 @@ BLURB_W         = $0A06
 @NormalChar:
         CLC
         SBC #$007F
-        JMP $40EC
-
-@WrapTaken:
-        JMP $3FFC
-
+        JMP $40EC               ; must end before $3FFC, where control-code
+                                ; handlers return to
         Eop 0
+        .assert * <= $3FFC, error, "dispatcher patch overwrites $C0:3FFC"
 
 ; ============================================================================
 ; Patch $42AD / $451F – FILL_LINE calls  (VFW only)
@@ -299,7 +321,7 @@ BLURB_W         = $0A06
         .byte "Which one do you wanna play?", 0
 
 START_MSG_PTR:
-        .byte $20, "Press ", $14, "START", $13, " to play", $C5, 0
+        .byte $20, "Press ", $14, "START", $13, " to play!", 0
 
 SAVE_MSG:
         .byte "Wanna Save? Save Don't Save", 0

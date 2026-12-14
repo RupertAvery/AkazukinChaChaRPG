@@ -33,6 +33,44 @@ public sealed class TranslationProject
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Moves text that belongs to another string now: a translation saved when a string ran on past
+    /// a [CHOICEn] holds the next string's text after its [LABEL].  Cuts each text at every [LABEL] that is
+    /// now a string start and gives the rest to that string.  Returns a note per split or conflict.</summary>
+    public List<string> SplitAtStringStarts(ScriptDatabase db)
+    {
+        var notes = new List<string>();
+        var rx = new System.Text.RegularExpressions.Regex(@"\[LABEL\s+(@[0-9A-Fa-f]{6})[^\]]*\]\r?\n?",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var queue = new Queue<string>(Texts.Keys.ToList());
+        while (queue.Count > 0)
+        {
+            var label = queue.Dequeue();
+            if (!Texts.TryGetValue(label, out var text)) continue;
+            var m = rx.Matches(text).FirstOrDefault(x =>
+            {
+                var l = x.Groups[1].Value.ToUpperInvariant();
+                return l != label && db.ByLabel.ContainsKey(l);
+            });
+            if (m == null) continue;
+            var target = m.Groups[1].Value.ToUpperInvariant();
+            if (IsTranslated(target))
+            {
+                notes.Add($"{label}: has text for {target}, which already has its own translation; left as it is.");
+                continue;
+            }
+            Texts[label] = text[..m.Index].TrimEnd('\r', '\n');
+            Texts[target] = text[(m.Index + m.Length)..].TrimStart('\r', '\n');
+            if (string.IsNullOrWhiteSpace(Texts[label])) Texts.Remove(label);
+            if (string.IsNullOrWhiteSpace(Texts[target])) Texts.Remove(target);
+            notes.Add($"{label}: the text after [LABEL {target}] moved to {target}.");
+            Dirty = true;
+            queue.Enqueue(label);    // there may be more than one
+            queue.Enqueue(target);
+        }
+        if (notes.Count > 0) Changed?.Invoke(this, EventArgs.Empty);
+        return notes;
+    }
+
     // ------------------------------------------------------------------
     // Layout
     // ------------------------------------------------------------------

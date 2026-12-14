@@ -1,0 +1,47 @@
+<UserControl x:Class="AkazukinChaChaExplorer.Views.PointerPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel Margin="6">
+        <TextBlock x:Name="TitleText" DockPanel.Dock="Top" Style="{StaticResource PageTitle}" />
+        <TextBlock x:Name="DescriptionText" DockPanel.Dock="Top" TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left" Margin="0,0,0,4" />
+        <TextBlock x:Name="ReadByText" DockPanel.Dock="Top" TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left" Margin="0,0,0,6"
+                   Foreground="#555" FontFamily="Consolas" />
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+            <TextBlock x:Name="CountText" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="Gray" />
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Filter" VerticalAlignment="Center" Margin="0,0,4,0" />
+                <TextBox x:Name="FilterBox" Width="220" TextChanged="Filter_Changed"
+                         ToolTip="Show pointers whose location, target, kind, name or text contains this text" />
+                <TextBlock Text="Double-click a row or click its target to go to the text. Alt+Left comes back." Foreground="Gray"
+                           VerticalAlignment="Center" Margin="12,0,0,0" />
+            </StackPanel>
+        </DockPanel>
+        <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+                  HeadersVisibility="Column" CanUserAddRows="False" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#EEE"
+                  MouseDoubleClick="Grid_MouseDoubleClick" PreviewKeyDown="Grid_PreviewKeyDown"
+                  EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True">
+            <DataGrid.Columns>
+                <DataGridTextColumn x:Name="NameColumn" Header="Entry" Binding="{Binding Name}" Width="Auto" MaxWidth="260" />
+                <DataGridTextColumn Header="Pointer at" Binding="{Binding LocationText}" Width="74" FontFamily="Consolas" />
+                <DataGridTextColumn Header="CPU" Binding="{Binding CpuText}" Width="74" FontFamily="Consolas" />
+                <DataGridTextColumn x:Name="ContextColumn" Header="Bytes" Binding="{Binding Context}" Width="150" FontFamily="Consolas" />
+                <DataGridTemplateColumn Header="Target" Width="76" SortMemberPath="TargetLabel">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock FontFamily="Consolas">
+                                <Hyperlink Click="Target_Click" IsEnabled="{Binding IsLink, Mode=OneWay}">
+                                    <Run Text="{Binding TargetLabel, Mode=OneWay}" />
+                                </Hyperlink>
+                            </TextBlock>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Points at" Binding="{Binding Kind}" Width="140" />
+                <DataGridTextColumn x:Name="TypeColumn" Header="Type" Binding="{Binding Type}" Width="80" FontFamily="Consolas" />
+                <DataGridTextColumn Header="Original" Binding="{Binding Original}" Width="2*" FontFamily="{StaticResource JapaneseFont}" />
+                <DataGridTextColumn Header="Translation" Binding="{Binding Translation}" Width="2*" />
+                <DataGridTextColumn x:Name="NoteColumn" Header="Note" Binding="{Binding Note}" Width="*" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

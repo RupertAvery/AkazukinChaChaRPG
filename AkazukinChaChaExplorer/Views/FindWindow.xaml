@@ -1,0 +1,56 @@
+<Window x:Class="AkazukinChaChaExplorer.Views.FindWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:AkazukinChaChaExplorer.Views"
+        Title="Find" Width="440" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Topmost="False"
+        FocusManager.FocusedElement="{Binding ElementName=QueryBox}"
+        Closed="Window_Closed">
+    <Window.InputBindings>
+        <KeyBinding Key="F3" Command="{x:Static local:FindWindow.FindNextCommand}" />
+        <KeyBinding Key="F3" Modifiers="Shift" Command="{x:Static local:FindWindow.FindPreviousCommand}" />
+        <KeyBinding Key="Enter" Modifiers="Shift" Command="{x:Static local:FindWindow.FindPreviousCommand}" />
+    </Window.InputBindings>
+    <Window.CommandBindings>
+        <CommandBinding Command="{x:Static local:FindWindow.FindNextCommand}" Executed="FindNext_Click" />
+        <CommandBinding Command="{x:Static local:FindWindow.FindPreviousCommand}" Executed="FindPrevious_Click" />
+    </Window.CommandBindings>
+    <Grid Margin="10">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+            <TextBlock Text="Find what" Margin="0,0,0,2" />
+            <TextBox x:Name="QueryBox" FontSize="14" TextChanged="Options_Changed" />
+            <TextBlock x:Name="KanaText" Margin="0,3,0,0" Foreground="Gray" TextWrapping="Wrap"
+                       FontFamily="{StaticResource JapaneseFont}" />
+
+            <CheckBox x:Name="RomajiBox" Margin="0,8,0,0" Click="Options_Changed"
+                      ToolTip="Read the query as romaji and match hiragana and katakana alike. Hepburn or Kunrei; nn or n' for ん, double consonants for っ, - for ー.">
+                <AccessText TextWrapping="Wrap">_Romaji: search the original for the kana (arimasen finds ありません and アリマセン)</AccessText>
+            </CheckBox>
+            <CheckBox x:Name="IgnoreTagsBox" Content="Match across [tags] and _line breaks" Margin="0,4,0,0" Click="Options_Changed"
+                      ToolTip="ありません also finds あり[BREAK]ません. Turned off by itself when the query contains [ or ]." />
+            <CheckBox x:Name="MatchCaseBox" Content="Match _case" Margin="0,4,0,0" Click="Options_Changed" />
+
+            <TextBlock Text="Look in" Margin="0,8,0,2" />
+            <WrapPanel>
+                <CheckBox x:Name="InOriginalBox" Content="_Original" Margin="0,0,12,0" Click="Options_Changed" />
+                <CheckBox x:Name="InTranslationBox" Content="_Translation" Margin="0,0,12,0" Click="Options_Changed" />
+                <CheckBox x:Name="InLabelsBox" Content="La_bels" Click="Options_Changed" />
+            </WrapPanel>
+            <WrapPanel Margin="0,6,0,0">
+                <RadioButton x:Name="AllBanksBox" Content="_All banks" Margin="0,0,12,0" GroupName="Scope" Click="Options_Changed" />
+                <RadioButton x:Name="CurrentBankBox" Content="Current ban_k" GroupName="Scope" Click="Options_Changed" />
+            </WrapPanel>
+
+            <TextBlock x:Name="StatusText" Margin="0,10,0,0" TextWrapping="Wrap" MinHeight="32" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Width="100">
+            <Button Content="Find _next" IsDefault="True" Margin="0,18,0,4" Padding="0,2" Click="FindNext_Click" ToolTip="Enter or F3" />
+            <Button Content="Find _previous" Margin="0,0,0,4" Padding="0,2" Click="FindPrevious_Click" ToolTip="Shift+Enter or Shift+F3" />
+            <Button Content="Close" IsCancel="True" Margin="0,12,0,0" Padding="0,2" Click="Close_Click" />
+        </StackPanel>
+    </Grid>
+</Window>

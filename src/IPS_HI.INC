@@ -4,13 +4,20 @@
 ;====================================================================
 ; Assemble with:  ca65 --cpu 65816 trans.asm
 ;
-; NOTE ON IPS LENGTH FIELDS
-; --------------------------
-; ca65 cannot resolve the size of a code block across two separate
-; macro invocations (Patch / Eop) the way x816 could with @BEGIN/@END.
-; The length word is emitted as a placeholder ($0000).
-; Diff the patched ROM against the original with Flips to produce a
-; correct IPS file, or fill lengths in with a post-processor.
+; Each Patch ... Eop pair becomes one IPS record:
+;
+;   Patch addr    3-byte file offset (big-endian), 2-byte length, then
+;                 .org addr so labels get their SNES addresses
+;   ...code...
+;   Eop 0         marks the end; the length is the distance between the
+;                 two labels the macros define, resolved by ca65 at the
+;                 end of assembly
+;
+; The labels are numbered with IPS_RECORD (__ips_beg0/__ips_end0, ...), so
+; every Patch must be closed by an Eop before the next Patch.
+;
+; The IPS magic strings are written as numbers, not "PATCH"/"EOF":
+; TRANS.ASM's .charmap would otherwise translate them.
 ;====================================================================
 
 IPS_SMCHDR_YES = 1
@@ -22,28 +29,31 @@ IPS_OBJ_NO     = 0
 ;   IPS_SMC_OFFSET = $200   when IPS_SMCHDR = IPS_SMCHDR_YES
 ;   IPS_SMC_OFFSET = $000   when IPS_SMCHDR = IPS_SMCHDR_NO
 ;
-; TRANS.ASM sets this right after including this file (see below).
+; TRANS.ASM sets this right after including this file.
+
+IPS_RECORD .set 0
 
 ; ---------------------------------------------------------------------------
 ; Patch  SNES_ADDR
-;
-;   ca65 does not allow .if/.define inside a macro body in a way that
-;   produces conditional symbol definitions.  The SMC adjustment is
-;   therefore handled via the IPS_SMC_OFFSET constant set by the caller,
-;   keeping the macro body a pure arithmetic expression with no conditionals.
 ; ---------------------------------------------------------------------------
 .macro Patch addr
     .byte (((addr & $3FFFFF) + IPS_SMC_OFFSET) >> 16) & $FF
     .byte (((addr & $3FFFFF) + IPS_SMC_OFFSET) >>  8) & $FF
     .byte  ((addr & $3FFFFF) + IPS_SMC_OFFSET)         & $FF
-    .word $0000         ; length placeholder
+    .byte >(.ident(.sprintf("__ips_end%d", IPS_RECORD)) - .ident(.sprintf("__ips_beg%d", IPS_RECORD)))
+    .byte <(.ident(.sprintf("__ips_end%d", IPS_RECORD)) - .ident(.sprintf("__ips_beg%d", IPS_RECORD)))
     .org addr
+.ident(.sprintf("__ips_beg%d", IPS_RECORD)):
 .endmacro
 
 ; ---------------------------------------------------------------------------
-; Eop  0   (no-op — length field is a placeholder)
+; Eop  0   ends the record opened by Patch
 ; ---------------------------------------------------------------------------
 .macro Eop dummy
+.ident(.sprintf("__ips_end%d", IPS_RECORD)):
+    .assert .ident(.sprintf("__ips_end%d", IPS_RECORD)) - .ident(.sprintf("__ips_beg%d", IPS_RECORD)) > 0, error, "empty IPS record"
+    .assert .ident(.sprintf("__ips_end%d", IPS_RECORD)) - .ident(.sprintf("__ips_beg%d", IPS_RECORD)) <= $FFFF, error, "IPS record longer than $FFFF bytes"
+    IPS_RECORD .set IPS_RECORD + 1
 .endmacro
 
 ; ---------------------------------------------------------------------------
@@ -51,7 +61,7 @@ IPS_OBJ_NO     = 0
 ; ---------------------------------------------------------------------------
 .macro IPSOpen dummy
     .if IPS_OBJ = IPS_OBJ_NO
-        .byte "PATCH"
+        .byte $50, $41, $54, $43, $48       ; "PATCH"
     .endif
 .endmacro
 
@@ -60,7 +70,7 @@ IPS_OBJ_NO     = 0
 ; ---------------------------------------------------------------------------
 .macro IPSClose dummy
     .if IPS_OBJ = IPS_OBJ_NO
-        .byte "EOF"
+        .byte $45, $4F, $46                 ; "EOF"
     .endif
 .endmacro
 

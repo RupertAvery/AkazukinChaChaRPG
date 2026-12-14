@@ -158,9 +158,16 @@ def main() -> int:
 
     # Event scripts can also start a dialogue part-way through a string,
     # right after a [PAUSE] (e.g. $030E6C -> $C62882), so search those too.
+    # (Text after a [CHOICEn] is its own string: see STRING_TERMINATORS.)
     after_pause = {s.tokens[i + 1].offset for ss in decoded.values() for s in ss
                    for i, t in enumerate(s.tokens[:-1])
                    if t.kind == "ctrl" and t.code == 0x09}
+    # ... and at a few other places checked by hand (ak.EXTRA_ENTRY_POINTS).
+    for o in sorted(ak.EXTRA_ENTRY_POINTS):
+        if o in token_offsets:
+            after_pause.add(o)
+        else:
+            dec.warnings.append(f"extra entry point ${o:06X} is not on a token boundary")
 
     refs = {} if args.no_pointers else ak.find_pointers(rom, starts | jump_targets | after_pause)
     entry_points = jump_targets | {o for o in after_pause if refs.get(o)}

@@ -12,6 +12,20 @@ public partial class MainWindow : Window
 {
     private readonly AppState state = AppState.Current;
     private readonly ObservableCollection<NavNode> roots = new();
+    private readonly Dictionary<string, NavNode> blockNodes = new();
+
+    public static readonly RoutedCommand GoToCommand = new(nameof(GoToCommand), typeof(MainWindow));
+    public static readonly RoutedCommand FindNextCommand = new(nameof(FindNextCommand), typeof(MainWindow));
+    public static readonly RoutedCommand FindPreviousCommand = new(nameof(FindPreviousCommand), typeof(MainWindow));
+
+    private readonly SearchOptions searchOptions = new();
+    private FindWindow? findWindow;
+    /// <summary>A place to come back to: a string in a script page, or a row of a pointer page.</summary>
+    private sealed record Place(ScriptString? String, int Offset, NavNode? PointerNode, int PointerLocation);
+    private readonly List<Place> back = new();
+    private readonly List<Place> forward = new();
+    private readonly Dictionary<string, NavNode> tableNodes = new();
+    private readonly Dictionary<string, NavNode> typeNodes = new();
 
     public MainWindow()
     {
@@ -20,8 +34,13 @@ public partial class MainWindow : Window
         Nav.ItemsSource = roots;
     }
 
+    private bool started;
+
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
+        // Loaded can be raised again when the window is re-laid out; load the ROM only once.
+        if (started) return;
+        started = true;
         var configPath = Path.Combine(AppContext.BaseDirectory, "Config", "explorer.json");
         try
         {
@@ -78,6 +97,12 @@ public partial class MainWindow : Window
     private void BuildTree()
     {
         roots.Clear();
+        blockNodes.Clear();
+        tableNodes.Clear();
+        typeNodes.Clear();
+        back.Clear();
+        forward.Clear();
+        findWindow?.Close();
         var home = new NavNode("ROM", () => new HomePage());
         roots.Add(home);
 
@@ -85,11 +110,13 @@ public partial class MainWindow : Window
         foreach (var block in state.Script!.Blocks)
         {
             var b = block;
-            scripts.Add(new NavNode($"{b.Name}  (${b.Config.Start:X6}, {b.Strings.Count} strings)", () => new ScriptBankPage(b))
+            blockNodes[b.Name] = scripts.Add(new NavNode($"{b.Name}  (${b.Config.Start:X6}, {b.Strings.Count} strings)", () => new ScriptBankPage(b))
             {
                 ToolTip = b.Config.Title,
             });
         }
+        scripts.Add(PointerNodes());
+        scripts.Add(PointerTypeNodes());
         roots.Add(scripts);
 
         var gfx = new NavNode("Graphics") { IsExpanded = true };
@@ -121,6 +148,29 @@ public partial class MainWindow : Window
         ContentHost.Content = new HomePage();
     }
 
+    private NavNode PointerNodes()
+    {
+        var node = new NavNode("Pointer tables") { ToolTip = "Tables of text pointers the game code reads: what each entry is and the text it starts" };
+        foreach (var t in state.Config.Script.PointerTables)
+        {
+            var table = t;
+            tableNodes[t.Name] = node.Add(new NavNode($"{t.Name}  (${t.Start:X6}, {t.Count})", () => new PointerPage(table)) { ToolTip = t.Description });
+        }
+        return node;
+    }
+
+    private NavNode PointerTypeNodes()
+    {
+        var node = new NavNode("Pointers by type") { ToolTip = "Every pointer to text found outside the script, grouped by what holds it" };
+        foreach (var g in state.Script!.Pointers.GroupBy(p => p.Type).OrderByDescending(g => g.Count()))
+        {
+            var type = g.Key;
+            var info = state.Config.Script.PointerTypes.FirstOrDefault(t => t.Id == type);
+            typeNodes[type] = node.Add(new NavNode($"{info?.Title ?? type}  ({g.Count()})", () => new PointerPage(type)) { ToolTip = info?.Description });
+        }
+        return node;
+    }
+
     private NavNode GroupNode(SheetGroupConfig g)
     {
         var node = new NavNode(g.Name);
@@ -149,6 +199,172 @@ public partial class MainWindow : Window
         }
     }
 
+    // ------------------------------------------------------------------ navigation: Go To, links, Find, Back / Forward
+
+    public ScriptBankPage? CurrentScriptPage => ContentHost.Content as ScriptBankPage;
+
+    /// <summary>Shows the bank holding the string (switching page if needed) and returns its page.</summary>
+    private ScriptBankPage? OpenBank(ScriptString s)
+    {
+        var block = state.Script?.Blocks.FirstOrDefault(b => b.Name == s.Block);
+        if (block == null) return null;
+        if (CurrentScriptPage?.Block == block) return CurrentScriptPage;
+        if (blockNodes.TryGetValue(block.Name, out var node))
+        {
+            SelectNode(node);
+        }
+        if (CurrentScriptPage?.Block != block) ContentHost.Content = new ScriptBankPage(block);
+        // Let the new page lay out before rows are selected and scrolled to.
+        ContentHost.UpdateLayout();
+        return CurrentScriptPage;
+    }
+
+    private Place? CurrentPlace()
+    {
+        if (CurrentScriptPage?.CurrentString is { } cur) return new Place(cur, cur.Offset, null, 0);
+        if (ContentHost.Content is PointerPage pp && Nav.SelectedItem is NavNode node)
+            return new Place(null, 0, node, pp.SelectedLocation ?? -1);
+        return null;
+    }
+
+    private void Remember()
+    {
+        if (CurrentPlace() is not { } here) return;
+        if (back.Count > 0 && back[^1] == here) return;
+        back.Add(here);
+        if (back.Count > 100) back.RemoveAt(0);
+        forward.Clear();
+    }
+
+    private void Restore(Place p)
+    {
+        if (p.String != null) { OpenBank(p.String)?.Show(p.String, p.Offset); return; }
+        if (p.PointerNode == null) return;
+        SelectNode(p.PointerNode);
+        if (ContentHost.Content is PointerPage pp && p.PointerLocation >= 0) pp.Select(p.PointerLocation);
+    }
+
+    private void SelectNode(NavNode node)
+    {
+        foreach (var r in roots) Expand(r, node);
+        UpdateLayout();            // make the tree items of newly expanded groups
+        node.IsSelected = true;    // the tree's selection handler creates the page
+        UpdateLayout();
+        if (Nav.SelectedItem != node && node.CreatePage != null) ContentHost.Content = node.CreatePage();
+    }
+
+    private static bool Expand(NavNode parent, NavNode target)
+    {
+        foreach (var c in parent.Children)
+            if (c == target || Expand(c, target)) { parent.IsExpanded = true; return true; }
+        return false;
+    }
+
+    /// <summary>Shows a pointer in its table page if it is in a known table, else in its type's page.</summary>
+    public void ShowPointer(TextPointer p)
+    {
+        var table = state.Config.Script.PointerTables.FirstOrDefault(t => t.Contains(p.Location));
+        var node = table != null && tableNodes.TryGetValue(table.Name, out var tn) ? tn
+                 : typeNodes.TryGetValue(p.Type, out var yn) ? yn : null;
+        if (node == null) return;
+        Remember();
+        SelectNode(node);
+        (ContentHost.Content as PointerPage)?.Select(p.Location);
+    }
+
+    /// <summary>Goes to a string (and an inner label or text in it), remembering where we were for Back.</summary>
+    public void GoTo(ScriptString s, int offset, string? highlight = null)
+    {
+        if (CurrentScriptPage?.CurrentString != s) Remember();
+        OpenBank(s)?.Show(s, offset, highlight);
+    }
+
+    /// <summary>Goes to a label or address typed or clicked; false when it is not in the script.</summary>
+    public bool GoTo(string label)
+    {
+        var r = state.Script?.Resolve(label);
+        if (r == null)
+        {
+            StatusText.Text = $"{label} is not in the script blocks.";
+            return false;
+        }
+        GoTo(r.Value.String, r.Value.Offset);
+        StatusText.Text = $"Went to {state.Script!.LabelName(r.Value.Offset)}. Alt+Left goes back.";
+        return true;
+    }
+
+    public void ShowHit(SearchHit hit)
+    {
+        if (CurrentScriptPage?.CurrentString != hit.String) Remember();
+        OpenBank(hit.String)?.Show(hit.String, hit.String.Offset, null, hit);
+    }
+
+    private void HasScript_CanExecute(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = state.Script != null;
+
+    private void GoTo_Executed(object sender, ExecutedRoutedEventArgs e)
+    {
+        var page = CurrentScriptPage;
+        var dlg = new GoToWindow(state.Script!, page?.LabelUnderCaret()) { Owner = this };
+        if (dlg.ShowDialog() == true && dlg.Result is { } r)
+        {
+            GoTo(r.String, r.Offset);
+            StatusText.Text = $"Went to {state.Script!.LabelName(r.Offset)}. Alt+Left goes back.";
+        }
+    }
+
+    private void Find_Executed(object sender, ExecutedRoutedEventArgs e)
+    {
+        var selected = CurrentScriptPage?.SelectedText();
+        if (findWindow == null)
+        {
+            findWindow = new FindWindow(this, searchOptions, selected);
+            findWindow.Closed += (_, _) => findWindow = null;
+            findWindow.Show();
+        }
+        else if (selected != null) findWindow.SetQuery(selected);
+        findWindow.FocusQuery();
+    }
+
+    private void FindNext_Executed(object sender, ExecutedRoutedEventArgs e) => FindAgain(false);
+
+    private void FindPrevious_Executed(object sender, ExecutedRoutedEventArgs e) => FindAgain(true);
+
+    private void FindAgain(bool backward)
+    {
+        if (string.IsNullOrEmpty(searchOptions.Query) && findWindow == null) { Find_Executed(this, null!); return; }
+        if (findWindow == null)
+        {
+            findWindow = new FindWindow(this, searchOptions, null);
+            findWindow.Closed += (_, _) => findWindow = null;
+            findWindow.Show();
+            Activate();
+        }
+        findWindow.Find(backward);
+    }
+
+    private void Back_CanExecute(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = back.Count > 0;
+
+    private void Forward_CanExecute(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = forward.Count > 0;
+
+    private void Back_Executed(object sender, ExecutedRoutedEventArgs e) => Step(back, forward);
+
+    private void Forward_Executed(object sender, ExecutedRoutedEventArgs e) => Step(forward, back);
+
+    private void Step(List<Place> from, List<Place> to)
+    {
+        if (from.Count == 0) return;
+        var p = from[^1];
+        from.RemoveAt(from.Count - 1);
+        if (CurrentPlace() is { } here) to.Add(here);
+        Restore(p);
+    }
+
+    private void Window_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton == MouseButton.XButton1 && back.Count > 0) { Step(back, forward); e.Handled = true; }
+        else if (e.ChangedButton == MouseButton.XButton2 && forward.Count > 0) { Step(forward, back); e.Handled = true; }
+    }
+
     // ------------------------------------------------------------------ translation files
 
     public void UpdateTranslationStatus()
@@ -170,6 +386,13 @@ public partial class MainWindow : Window
 
     private void SetTranslation(TranslationProject p)
     {
+        // Strings now end at [CHOICEn] as well: move text saved under the old, longer strings.
+        var notes = state.Script != null ? p.SplitAtStringStarts(state.Script) : new List<string>();
+        if (notes.Count > 0)
+            MessageBox.Show(this, "Strings now also end at [CHOICEn], so some translated text belongs to the next string. " +
+                                  "It has been moved (save to keep the change):\n\n" + string.Join("\n", notes.Take(30)) +
+                                  (notes.Count > 30 ? $"\n… and {notes.Count - 30} more" : ""),
+                Title, MessageBoxButton.OK, MessageBoxImage.Information);
         state.Translation = p;
         p.Changed += (_, _) => UpdateTranslationStatus();
         UpdateTranslationStatus();

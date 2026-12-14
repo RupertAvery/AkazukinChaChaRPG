@@ -72,11 +72,46 @@
                 <ColumnDefinition Width="360" MinWidth="200" />
             </Grid.ColumnDefinitions>
 
-            <DockPanel Grid.Column="0">
-                <TextBlock x:Name="OriginalHeader" DockPanel.Dock="Top" Style="{StaticResource PaneHeader}" Text="Original" />
-                <TextBox x:Name="OriginalBox" IsReadOnly="True" FontFamily="{StaticResource JapaneseFont}" FontSize="14"
-                         TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="#FAFAFA" />
-            </DockPanel>
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" MinHeight="60" />
+                    <RowDefinition Height="5" />
+                    <RowDefinition Height="110" MinHeight="44" />
+                </Grid.RowDefinitions>
+                <TextBlock x:Name="OriginalHeader" Grid.Row="0" Style="{StaticResource PaneHeader}" Text="Original" TextTrimming="CharacterEllipsis" />
+                <TextBox x:Name="OriginalBox" Grid.Row="1" IsReadOnly="True" FontFamily="{StaticResource JapaneseFont}" FontSize="14"
+                         TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="#FAFAFA"
+                         IsInactiveSelectionHighlightEnabled="True"
+                         PreviewMouseLeftButtonUp="TextBox_LabelClick" PreviewKeyDown="TextBox_LabelKey"
+                         ToolTip="Ctrl+click a label (or put the caret on it and press F12) to go to it">
+                    <TextBox.Resources>
+                        <!-- Text selected by Find or Go To stays visible while the Find dialog has the focus. -->
+                        <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#FFC107" />
+                        <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightTextBrushKey}" Color="Black" />
+                    </TextBox.Resources>
+                </TextBox>
+                <GridSplitter Grid.Row="2" Height="5" HorizontalAlignment="Stretch" ResizeDirection="Rows"
+                              ToolTip="Drag to resize the references list" />
+                <DockPanel Grid.Row="3" Margin="2,2,2,0">
+                    <TextBlock x:Name="RefsHeader" DockPanel.Dock="Top" FontWeight="SemiBold" Margin="0,2,0,2" Text="References" />
+                    <ListBox x:Name="RefsList" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             MouseDoubleClick="RefsList_MouseDoubleClick" KeyDown="RefsList_KeyDown">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock TextTrimming="CharacterEllipsis" ToolTip="{Binding ToolTip}">
+                                    <Run Text="{Binding Arrow, Mode=OneWay}" Foreground="Gray" />
+                                    <Hyperlink Click="RefLink_Click" IsEnabled="{Binding IsLink, Mode=OneWay}" FontFamily="Consolas">
+                                        <Run Text="{Binding Label, Mode=OneWay}" />
+                                    </Hyperlink>
+                                    <Run Text="{Binding Tag, Mode=OneWay}" FontFamily="Consolas" Foreground="#555" />
+                                    <Run Text="{Binding Snippet, Mode=OneWay}" FontFamily="{StaticResource JapaneseFont}" />
+                                </TextBlock>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Grid>
 
             <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" />
 
@@ -95,9 +130,16 @@
                     </StackPanel>
                     <TextBlock Text="Translation" Style="{StaticResource PaneHeader}" />
                 </DockPanel>
-                <TextBox Grid.Row="1" x:Name="TranslationBox" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="13"
+                <TextBox Grid.Row="1" x:Name="TranslationBox" AcceptsReturn="True" IsInactiveSelectionHighlightEnabled="True"
+                         PreviewMouseLeftButtonUp="TextBox_LabelClick" PreviewKeyDown="TextBox_LabelKey" TextWrapping="Wrap" FontFamily="Consolas" FontSize="13"
                          VerticalScrollBarVisibility="Auto" TextChanged="Translation_Changed" IsEnabled="False"
-                         ToolTip="Tags in [brackets]. Line breaks in this box are only for reading: use [BREAK] for a new line and [PAUSE] for a new balloon." />
+                         ToolTip="Tags in [brackets]. Line breaks in this box are only for reading: use [BREAK] for a new line and [PAUSE] for a new balloon. Ctrl+click a label (or F12) to go to it.">
+                    <TextBox.Resources>
+                        <!-- Text selected by Find or Go To stays visible while the Find dialog has the focus. -->
+                        <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#FFC107" />
+                        <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightTextBrushKey}" Color="Black" />
+                    </TextBox.Resources>
+                </TextBox>
                 <GridSplitter Grid.Row="2" Height="5" HorizontalAlignment="Stretch" ResizeDirection="Rows"
                               ToolTip="Drag to resize the problems list" />
                 <DockPanel Grid.Row="3" Margin="2,2,2,0">

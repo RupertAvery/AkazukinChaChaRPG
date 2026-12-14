@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Text.RegularExpressions;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using AkazukinChaChaExplorer.Core;
@@ -21,6 +23,12 @@ public partial class ScriptBankPage : UserControl
     private readonly HashSet<string> formatting;
     private ScriptRow? current;
     private bool loadingText;
+
+    private static readonly Regex LabelRx = new(@"[@$]?[0-9A-Fa-f]{6}", RegexOptions.Compiled);
+
+    public ScriptBlock Block => block;
+    public int BlockIndex => state.Script!.Blocks.IndexOf(block);
+    public ScriptString? CurrentString => current?.String;
 
     public ScriptBankPage(ScriptBlock block)
     {
@@ -86,6 +94,8 @@ public partial class ScriptBankPage : UserControl
             OriginalBox.Text = "";
             TranslationBox.Text = "";
             TranslationBox.IsEnabled = false;
+            RefsList.ItemsSource = null;
+            RefsHeader.Text = "References";
         }
         else
         {
@@ -95,9 +105,203 @@ public partial class ScriptBankPage : UserControl
             OriginalBox.Text = s.DumpText;
             TranslationBox.Text = state.Translation.GetText(s.Label);
             TranslationBox.IsEnabled = true;
+            ShowReferences(s);
         }
         loadingText = false;
         UpdatePreview();
+    }
+
+    // ------------------------------------------------------------------ references and navigation
+
+    private void ShowReferences(ScriptString s)
+    {
+        var db = state.Script!;
+        var items = new List<ReferenceItem>();
+        var outgoing = db.OutgoingRefs(s);
+        foreach (var r in outgoing)
+        {
+            var at = db.Labels.TryGetValue(r.TargetLabel, out var l) ? l : default;
+            items.Add(new ReferenceItem
+            {
+                Arrow = "→",
+                Label = r.TargetLabel,
+                Tag = r.TagText,
+                Snippet = at.Owner != null ? Snippet(at.Owner, at.Offset) : "(outside the script blocks)",
+                ToolTip = at.Owner != null ? $"{r.TagText} in this string goes to {r.TargetLabel} (in string {at.Owner.Label})" : $"{r.TagText}: fixed address outside the script",
+                GoString = at.Owner,
+                GoOffset = at.Owner != null ? at.Offset : 0,
+            });
+        }
+        // A string's jumps to its own inner labels are already listed as outgoing.
+        var incoming = db.IncomingRefs(s).Where(r => r.From != s).ToList();
+        foreach (var r in incoming)
+        {
+            items.Add(new ReferenceItem
+            {
+                Arrow = "←",
+                Label = r.From.Label,
+                Tag = r.TagText,
+                Snippet = Snippet(r.From, r.From.Offset),
+                ToolTip = $"{r.TagText} in string {r.From.Label} comes here",
+                GoString = r.From,
+                GoOffset = r.From.Offset,
+                Highlight = r.TagText,
+            });
+        }
+        // Pointers from code, tables and event scripts that start this string or one of its inner labels.
+        var tables = state.Config.Script.PointerTables;
+        var types = state.Config.Script.PointerTypes;
+        var external = PointerRows.Into(db, s);
+        foreach (var p in external)
+        {
+            var table = tables.FirstOrDefault(t => t.Contains(p.Location));
+            var what = table != null
+                ? $"{table.Name}, {table.EntryName.Replace("{n}", ((p.Location - table.Start) / table.EntrySize + 1).ToString())}"
+                : types.FirstOrDefault(t => t.Id == p.Type)?.Title ?? p.Type;
+            var into = p.Target == s.Offset ? "" : $" → {db.LabelName(p.Target)}";
+            items.Add(new ReferenceItem
+            {
+                Arrow = "⇐",
+                Label = "$" + Hex.X6(p.Location),
+                Tag = what + into,
+                ToolTip = $"Pointer at ${Hex.X6(p.Location)} ({p.Type}){(p.Uncertain ? ", unchecked" : "")}: {what}. Click to see it with the others of its kind.",
+                Pointer = p,
+            });
+        }
+        RefsList.ItemsSource = items;
+        RefsHeader.Text = items.Count == 0
+            ? "References: none"
+            : $"References: {outgoing.Count} out, {incoming.Count} in, {external.Count} from outside the script";
+    }
+
+    /// <summary>The first few characters of text at a label, for the references list.</summary>
+    private static string Snippet(ScriptString s, int offset)
+    {
+        var text = s.DumpText;
+        if (offset != s.Offset)
+        {
+            int at = text.IndexOf("[LABEL " + AppState.Current.Script!.LabelName(offset), StringComparison.Ordinal);
+            if (at >= 0) { int nl = text.IndexOf('\n', at); text = nl >= 0 ? text[(nl + 1)..] : ""; }
+        }
+        text = Regex.Replace(text.Replace("\n", " "), @"\[[^\]]*\]", "").Trim();
+        return text.Length > 40 ? text[..40] + "…" : text;
+    }
+
+    private void Go(ReferenceItem? item)
+    {
+        if (item?.Pointer != null) { Main?.ShowPointer(item.Pointer); return; }
+        if (item?.GoString == null) return;
+        Main?.GoTo(item.GoString, item.GoOffset, item.Highlight);
+    }
+
+    private MainWindow? Main => Window.GetWindow(this) as MainWindow;
+
+    private void RefLink_Click(object sender, RoutedEventArgs e)
+        => Go((sender as FrameworkContentElement)?.DataContext as ReferenceItem);
+
+    private void RefsList_MouseDoubleClick(object sender, MouseButtonEventArgs e) => Go(RefsList.SelectedItem as ReferenceItem);
+
+    private void RefsList_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        Go(RefsList.SelectedItem as ReferenceItem);
+        e.Handled = true;
+    }
+
+    /// <summary>The label under a character of a text box ("@C62099", "$C3E25E"), if any.</summary>
+    private static string? LabelAt(TextBox box, int index)
+    {
+        if (index < 0) return null;
+        var text = box.Text;
+        int lineStart = text.LastIndexOf('\n', Math.Max(0, Math.Min(index, text.Length - 1))) + 1;
+        int lineEnd = text.IndexOf('\n', lineStart);
+        if (lineEnd < 0) lineEnd = text.Length;
+        foreach (Match m in LabelRx.Matches(text[lineStart..lineEnd]))
+            if (index >= lineStart + m.Index && index <= lineStart + m.Index + m.Length) return m.Value;
+        return null;
+    }
+
+    private void TextBox_LabelClick(object sender, MouseButtonEventArgs e)
+    {
+        if ((Keyboard.Modifiers & ModifierKeys.Control) == 0 || sender is not TextBox box) return;
+        var label = LabelAt(box, box.GetCharacterIndexFromPoint(e.GetPosition(box), true));
+        if (label != null && Main?.GoTo(label) == true) e.Handled = true;
+    }
+
+    private void TextBox_LabelKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.F12 || sender is not TextBox box) return;
+        var label = LabelAt(box, box.CaretIndex);
+        if (label != null) Main?.GoTo(label);
+        e.Handled = true;
+    }
+
+    /// <summary>The label under the caret of the focused box, to start Go To with.</summary>
+    public string? LabelUnderCaret()
+    {
+        foreach (var box in new[] { TranslationBox, OriginalBox })
+            if (box.IsKeyboardFocusWithin) return LabelAt(box, box.CaretIndex);
+        return null;
+    }
+
+    /// <summary>The selected text of the focused box, to start Find with.</summary>
+    public string? SelectedText()
+    {
+        foreach (var box in new[] { TranslationBox, OriginalBox })
+            if (box.IsKeyboardFocusWithin && box.SelectionLength > 0 && !box.SelectedText.Contains('\n')) return box.SelectedText;
+        return null;
+    }
+
+    /// <summary>Selects a string, clearing the filter if it hides it, and selects text in it:
+    /// a search hit, a [LABEL] line for an inner label, or the given text in the original.</summary>
+    public void Show(ScriptString s, int offset, string? highlight = null, SearchHit? hit = null)
+    {
+        var row = rows.FirstOrDefault(r => r.String == s);
+        if (row == null) return;
+        if (!FilterRow(row))
+        {
+            FilterBox.Text = "";
+            UntranslatedOnly.IsChecked = false;
+            view.Refresh();
+            UpdateCount();
+        }
+        if (Grid.SelectedItem != row) Grid.SelectedItem = row;
+        Grid.ScrollIntoView(row);
+
+        TextBox? box = null;
+        int start = 0, length = 0;
+        if (hit != null && hit.Field != SearchField.Label)
+        {
+            box = hit.Field == SearchField.Original ? OriginalBox : TranslationBox;
+            start = hit.Start;
+            length = hit.Length;
+        }
+        else if (offset != s.Offset)
+        {
+            var name = "[LABEL " + state.Script!.LabelName(offset);
+            int at = OriginalBox.Text.IndexOf(name, StringComparison.Ordinal);
+            if (at >= 0)
+            {
+                int end = OriginalBox.Text.IndexOf(']', at);
+                box = OriginalBox; start = at; length = (end >= 0 ? end + 1 : at + name.Length) - at;
+            }
+        }
+        else if (!string.IsNullOrEmpty(highlight))
+        {
+            int at = OriginalBox.Text.IndexOf(highlight, StringComparison.Ordinal);
+            if (at >= 0) { box = OriginalBox; start = at; length = highlight.Length; }
+        }
+
+        OriginalBox.Select(0, 0);
+        OriginalBox.ScrollToHome();
+        if (box == null) return;
+        box.Select(Math.Min(start, box.Text.Length), Math.Min(length, Math.Max(0, box.Text.Length - start)));
+        // The box lays its lines out after the text change: scroll once it has.
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            int line = box.GetLineIndexFromCharacterIndex(box.SelectionStart);
+            if (line >= 0) box.ScrollToLine(line);
+        });
     }
 
     // ------------------------------------------------------------------ editing
